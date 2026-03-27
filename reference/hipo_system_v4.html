@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HiPo Identification System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#f8f7f4;--border:#e2e0d8;--border2:#d0cec5;
+  --text:#1a1a18;--text2:#5a5955;--text3:#8a8880;
+  --purple:#534AB7;--purple-l:#EEEDFE;--purple-t:#3C3489;
+  --teal:#0F6E56;--teal-l:#E1F5EE;--teal-t:#085041;
+  --amber:#BA7517;--amber-l:#FAEEDA;--amber-t:#854F0B;
+  --red:#A32D2D;--red-l:#FCEBEB;--red-t:#791F1F;
+  --green:#3B6D11;--green-l:#EAF3DE;
+  --coral:#993C1D;--coral-l:#FAECE7;--coral-t:#712B13;
+  --r:10px;--r-lg:14px;--shadow:0 1px 4px rgba(0,0,0,.08);
+}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+/* ── login ── */
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.lcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:36px;max-width:460px;width:100%;box-shadow:0 4px 24px rgba(0,0,0,.1)}
+.llogo{display:flex;align-items:center;gap:10px;margin-bottom:24px}
+.ldot{width:32px;height:32px;background:var(--purple);border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0}
+.llogo h1{font-size:16px;font-weight:700}.llogo p{font-size:11px;color:var(--text3)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:5px}
+input,select,textarea{width:100%;padding:9px 12px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit;color:var(--text);background:var(--surface);transition:border-color .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--purple);box-shadow:0 0 0 3px rgba(83,74,183,.1)}
+input[type=text].otp-input{letter-spacing:6px;font-size:20px;font-weight:700;text-align:center}
+textarea{resize:vertical;min-height:60px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;border:none;font-family:inherit;white-space:nowrap}
+.btn-primary{background:var(--purple);color:#fff}.btn-primary:hover{background:var(--purple-t)}
+.btn-secondary{background:var(--surface);color:var(--text2);border:1px solid var(--border2)}.btn-secondary:hover{border-color:var(--purple);color:var(--purple)}
+.btn-teal{background:var(--teal);color:#fff}.btn-teal:hover{background:var(--teal-t)}
+.btn-ghost{background:transparent;color:var(--text3);border:none;font-size:12px;padding:4px 8px}.btn-ghost:hover{color:var(--purple)}
+.btn-danger{background:var(--red-l);color:var(--red-t);border:1px solid rgba(163,45,45,.2)}.btn-danger:hover{background:var(--red);color:#fff}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:6px}
+.btn-full{width:100%}
+.uzone{border:2px dashed var(--border2);border-radius:var(--r);padding:16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2);position:relative}
+.uzone:hover{border-color:var(--purple);background:var(--purple-l)}
+.uzone.ok{border-color:var(--teal);background:var(--teal-l)}
+.uzone .zi{font-size:20px;margin-bottom:3px}
+.uzone p{font-size:12px;color:var(--text3)}.uzone.ok p{color:var(--teal-t);font-weight:500}
+.uzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.sep{height:1px;background:var(--border);margin:14px 0}
+.alert{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:10px;display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+.al-warn{background:var(--amber-l);color:var(--amber-t);border:1px solid rgba(186,117,23,.2)}
+.al-info{background:var(--purple-l);color:var(--purple-t);border:1px solid rgba(83,74,183,.15)}
+.al-err{background:var(--red-l);color:var(--red-t);border:1px solid rgba(163,45,45,.2)}
+.al-ok{background:var(--teal-l);color:var(--teal-t);border:1px solid rgba(15,110,86,.2)}
+/* OTP box */
+.otp-box{background:var(--purple-l);border:1px solid rgba(83,74,183,.2);border-radius:var(--r);padding:16px;margin-bottom:14px;text-align:center}
+.otp-box .otp-code{font-size:32px;font-weight:700;color:var(--purple-t);letter-spacing:10px;font-family:monospace;margin:8px 0}
+.otp-box p{font-size:12px;color:var(--purple-t)}
+/* debug drawer */
+.dbg{background:#1a1a18;color:#a8e6cf;font-size:11px;font-family:monospace;padding:12px;border-radius:8px;max-height:160px;overflow-y:auto;margin-bottom:10px;display:none}
+.dbg.open{display:block}
+/* ── app shell ── */
+#app{display:none;height:100vh;flex-direction:column;overflow:hidden}
+.topbar{height:50px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 18px;gap:12px;flex-shrink:0}
+.tlogo{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.tdot{width:22px;height:22px;background:var(--purple);border-radius:5px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700}
+.tsep{width:1px;height:22px;background:var(--border)}
+.tuser{display:flex;align-items:center;gap:8px;margin-left:auto}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;flex-shrink:0}
+.uinf{font-size:12px}.uinf .un{font-weight:500}.uinf .ur{color:var(--text3);font-size:11px}
+.rpills{display:flex;gap:4px}
+.rpill{padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
+.shell{display:flex;flex:1;overflow:hidden}
+.sidebar{width:210px;background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;flex-shrink:0}
+.ns{padding:9px 10px 3px;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.8px}
+.ni{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;font-size:13px;color:var(--text2);border-radius:7px;margin:1px 6px;transition:all .15s}
+.ni:hover{background:var(--surface2);color:var(--text)}
+.ni.active{background:var(--purple-l);color:var(--purple-t);font-weight:500}
+.ni .ico{font-size:13px;width:18px;text-align:center;flex-shrink:0}
+.ni .nbg{margin-left:auto;background:var(--amber);color:#fff;font-size:10px;padding:1px 6px;border-radius:10px;font-weight:600}
+.main{flex:1;overflow-y:auto;padding:24px}
+.page{display:none}.page.active{display:block}
+/* cards, grids */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;box-shadow:var(--shadow)}
+.chd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ct{font-size:15px;font-weight:600}.cs{font-size:12px;color:var(--text3);margin-top:2px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.stat .sv{font-size:26px;font-weight:700;line-height:1}
+.stat .sl{font-size:11px;color:var(--text3);margin-top:4px}
+.stat .ss{font-size:12px;color:var(--text2);margin-top:6px}
+.pb{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:8px}
+.pf{height:100%;border-radius:3px;transition:width .5s}
+.tbl-wrap{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse}
+table.t th{text-align:left;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;padding:8px 10px;border-bottom:2px solid var(--border);white-space:nowrap}
+table.t td{padding:9px 10px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+table.t tr:last-child td{border-bottom:none}
+table.t tr:hover td{background:var(--surface2)}
+/* badges */
+.b{display:inline-flex;align-items:center;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-hi{background:var(--teal-l);color:var(--teal-t)}.b-wa{background:var(--amber-l);color:var(--amber-t)}
+.b-de{background:var(--border);color:var(--text2)}.b-ti{background:#fff3cd;color:#856404;border:1px solid #ffc107}
+.b-ov{background:var(--coral-l);color:var(--coral-t)}.b-pe{background:var(--border);color:var(--text3)}
+.b-ok{background:var(--green-l);color:var(--green)}.b-mg{background:var(--purple-l);color:var(--purple-t)}
+.b-sk{background:var(--teal-l);color:var(--teal-t)}.b-bh{background:var(--coral-l);color:var(--coral-t)}
+.b-hr{background:var(--amber-l);color:var(--amber-t)}.b-co{background:var(--teal-l);color:var(--teal-t)}
+.b-rj{background:var(--red-l);color:var(--red-t)}
+/* employee rating blocks */
+.eblock{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:8px}
+.ehd{padding:11px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.ehd:hover{background:var(--surface2)}
+.ename{font-weight:500;font-size:14px;flex:1}
+.emeta{font-size:11px;color:var(--text3)}
+.chev{color:var(--text3);transition:transform .2s;font-size:12px;flex-shrink:0}
+.eblock.open .chev{transform:rotate(180deg)}
+.epanel{display:none;padding:0 14px 16px;border-top:1px solid var(--border)}
+.eblock.open .epanel{display:block}
+/* One card per competency, full width; 4 options side-by-side inside */
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.cc{border:1px solid var(--border);border-radius:8px;padding:14px;background:var(--surface2);min-width:0}
+.cn{font-size:13px;font-weight:600;margin-bottom:2px}
+.cw{font-size:11px;color:var(--text3);margin-bottom:10px}
+.bopts-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bopts-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bopt{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--border);border-radius:7px;cursor:pointer;transition:all .15s;background:var(--surface);min-width:0;width:100%}
+.bopt:hover,.bopt.sel{border-color:var(--purple);background:var(--purple-l)}
+.bopt input{accent-color:var(--purple);flex-shrink:0;margin:0 0 4px 0;cursor:pointer;width:14px;height:14px}
+.rlv{font-size:11px;font-weight:600;color:var(--purple-t);margin-bottom:2px}
+.rtx{font-size:11px;color:var(--text2);line-height:1.5;white-space:normal;overflow-wrap:break-word;word-break:break-word}
+@media(max-width:1100px){.bopts-row{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.cgrid{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
+.sring{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:2px solid;flex-shrink:0}
+.sh{background:var(--teal-l);color:var(--teal-t);border-color:var(--teal)}
+.sm{background:var(--amber-l);color:var(--amber-t);border-color:var(--amber)}
+.sl2{background:var(--border);color:var(--text2);border-color:var(--border2)}
+.ovbox{margin-top:11px;padding:11px;border:1px dashed var(--amber);border-radius:8px;background:#fffbf0}
+.ovbox h4{font-size:12px;font-weight:600;color:var(--amber-t);margin-bottom:7px}
+.confbox{margin-top:11px;padding:11px;border:1px dashed var(--teal);border-radius:8px;background:var(--teal-l)}
+.confbox h4{font-size:12px;font-weight:600;color:var(--teal-t);margin-bottom:7px}
+.ovf{margin-top:7px;display:none}.ovf.open{display:block}
+.grphd{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface2);border-radius:8px;border:1px solid var(--border);margin-bottom:10px}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bar-lbl{font-size:12px;color:var(--text2);width:150px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-trk{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width .5s}
+.bar-val{font-size:11px;color:var(--text3);min-width:30px;text-align:right}
+.empty-s{text-align:center;padding:48px 24px;color:var(--text3)}
+.empty-s .ei{font-size:36px;margin-bottom:10px}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none;max-width:320px}
+#toast.show{opacity:1}
+@media(max-width:900px){.cgrid{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ LOGIN SCREEN ══════════════════════ -->
+<div id="login-screen">
+<div class="lcard">
+  <div class="llogo">
+    <div class="ldot">Hi</div>
+    <div><h1>HiPo Identification System</h1><p>4A Leadership Framework · Role-based access</p></div>
+  </div>
+
+  <!-- Step 1: File uploads -->
+  <div id="step-upload">
+    <p style="font-size:13px;color:var(--text2);margin-bottom:14px">Upload both files. Everything runs locally in your browser — no data is sent anywhere.</p>
+    <div class="field">
+      <label>1 · Employee Data File</label>
+      <div class="uzone" id="ez"><div class="zi">📋</div><p id="el">Click or drag — Test_Data.xlsx or equivalent</p>
+        <input type="file" accept=".xlsx,.xls" onchange="loadEmp(this)"></div>
+    </div>
+    <div class="field">
+      <label>2 · Access Config File</label>
+      <div class="uzone" id="az"><div class="zi">🔐</div><p id="al">Click or drag — hipo_access_config.xlsx</p>
+        <input type="file" accept=".xlsx,.xls" onchange="loadAcc(this)"></div>
+    </div>
+    <div id="upmsg"></div>
+    <!-- Debug drawer -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <span style="font-size:11px;color:var(--text3)">Having trouble? Check the parse log</span>
+      <button class="btn-ghost btn" onclick="document.getElementById('dbg').classList.toggle('open')">▾ Debug log</button>
+    </div>
+    <div class="dbg" id="dbg"></div>
+    <div class="sep"></div>
+    <button class="btn btn-primary btn-full" onclick="goToEmailStep()">Continue to Sign In →</button>
+  </div>
+
+  <!-- Step 2: Email entry -->
+  <div id="step-email" style="display:none">
+    <div class="alert al-info" style="margin-bottom:16px">
+      <span>📧</span>
+      <div>Enter the email address registered in the access config. An OTP will be generated for you to sign in.</div>
+    </div>
+    <div class="field">
+      <label>Work Email Address</label>
+      <input type="text" id="email-inp" placeholder="you@company.com" onkeydown="if(event.key==='Enter')sendOTP()">
+    </div>
+    <div id="email-msg"></div>
+    <button class="btn btn-primary btn-full" onclick="sendOTP()" id="otp-btn">Send OTP →</button>
+    <button class="btn-ghost btn" style="margin-top:8px;width:100%" onclick="backToUpload()">← Back to file upload</button>
+  </div>
+
+  <!-- Step 3: OTP verification -->
+  <div id="step-otp" style="display:none">
+    <div class="otp-box" id="otp-display">
+      <p>Your one-time password</p>
+      <div class="otp-code" id="otp-code">——</div>
+      <p style="margin-top:4px">Valid for 5 minutes · Do not share</p>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+      In production this would be sent to <strong id="otp-email-shown"></strong>. Enter it below to sign in.
+    </p>
+    <div class="field">
+      <label>One-Time Password</label>
+      <input type="text" id="otp-inp" class="otp-input" placeholder="······" maxlength="6" onkeydown="if(event.key==='Enter')verifyOTP()" oninput="this.value=this.value.replace(/\D/g,'')">
+    </div>
+    <div id="otp-msg"></div>
+    <button class="btn btn-primary btn-full" onclick="verifyOTP()">Verify & Sign In →</button>
+    <div style="display:flex;justify-content:space-between;margin-top:10px">
+      <button class="btn-ghost btn" onclick="goToEmailStep()">← Change email</button>
+      <button class="btn-ghost btn" id="resend-btn" onclick="resendOTP()">Resend OTP</button>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ══════════════════════ APP ══════════════════════ -->
+<div id="app">
+  <div class="topbar">
+    <div class="tlogo"><div class="tdot">Hi</div>HiPo Identification System</div>
+    <div class="tsep"></div>
+    <div class="rpills" id="rpills"></div>
+    <div class="tuser">
+      <div class="av" id="avt"></div>
+      <div class="uinf"><div class="un" id="un"></div><div class="ur" id="ur"></div></div>
+      <div class="tsep"></div>
+      <button class="btn btn-secondary btn-sm" onclick="logout()">Sign out</button>
+    </div>
+  </div>
+  <div class="shell">
+    <div class="sidebar" id="sidebar"></div>
+    <div class="main" id="main">
+
+      <div class="page" id="page-rating">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div><h2 style="font-size:20px;font-weight:700">Rate Your Team</h2>
+          <p style="font-size:13px;color:var(--text3);margin-top:2px">Score each employee · Ratings lock on save · Overrides need written justification</p></div>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Save All</button>
+        </div>
+        <div class="alert al-info" style="margin-bottom:14px"><span>ℹ</span>
+          <div>Rate all 4 competencies for each employee. Ratings cannot be changed after locking.</div></div>
+        <div id="rbody"></div>
+      </div>
+
+      <div class="page" id="page-results">
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:16px">My Team Results</h2>
+        <div id="resbody"></div>
+      </div>
+
+      <div class="page" id="page-skip">
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:6px">Skip Manager — Review & Confirm</h2>
+        <p style="font-size:13px;color:var(--text3);margin-bottom:16px">Review HiPo lists from managers in your scope. Confirm or reject with justification.</p>
+        <div id="skipbody"></div>
+      </div>
+
+      <div class="page" id="page-buhead">
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:6px">BU Head — Override & Finalise</h2>
+        <p style="font-size:13px;color:var(--text3);margin-bottom:16px">Full BU view. Override any decision with mandatory justification.</p>
+        <div id="buhbody"></div>
+      </div>
+
+      <div class="page" id="page-dashboard">
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:16px">Dashboard</h2>
+        <div id="dashbody"></div>
+      </div>
+
+      <div class="page" id="page-central">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div><h2 style="font-size:20px;font-weight:700">Central Sheet</h2>
+          <p style="font-size:13px;color:var(--text3);margin-top:2px">Employee-wise status — scoped to your access</p></div>
+          <button class="btn btn-secondary btn-sm" onclick="exportCSV()">↓ Export CSV</button>
+        </div>
+        <div class="card">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <select id="fm" onchange="renderCentral()" style="width:190px"><option value="">All Managers</option></select>
+            <select id="fs" onchange="renderCentral()" style="width:150px">
+              <option value="">All Statuses</option><option>HiPo</option><option>Watch</option>
+              <option>Developing</option><option>Tie</option><option value="Pending">Not Rated</option>
+            </select>
+            <select id="fg" onchange="renderCentral()" style="width:140px">
+              <option value="">All Groups</option><option value="0-3 years">0–3 Years</option><option value="3+ years">3+ Years</option>
+            </select>
+          </div>
+          <div class="tbl-wrap" id="ctbl"></div>
+        </div>
+      </div>
+
+      <div class="page" id="page-overrides">
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:16px">Override &amp; Audit Log</h2>
+        <div class="card"><div class="tbl-wrap" id="ovtbl"></div></div>
+      </div>
+
+      <div class="page" id="page-bars">
+        <h2 style="font-size:20px;font-weight:700;margin-bottom:16px">BARS Scale Reference</h2>
+        <div id="barsbody"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ══════════════ COMPETENCY DATA ══════════════
+const COMP={
+  ACT:{lbl:'Act',full:'Act — Delivery & Accountability',w:.20,col:'var(--purple)'},
+  ADAPT:{lbl:'Adapt',full:'Adapt — Agility & Innovation',w:.30,col:'var(--teal)'},
+  ALIGN:{lbl:'Align',full:'Align — Collaboration & Direction',w:.30,col:'var(--amber)'},
+  ANTICIPATE:{lbl:'Anticipate',full:'Anticipate — Foresight & Strategy',w:.20,col:'var(--coral)'}
+};
+const ANC={
+  ACT:{1:{lv:'Limited',tx:'Struggles to meet commitments; decisions delayed; accountability needs reminders.'},2:{lv:'Basic',tx:'Delivers inconsistently; decisions not always timely or data-backed.'},3:{lv:'Proficient',tx:'Consistently meets quality, cost, and delivery expectations; makes timely, data-based decisions; clearly owns outcomes.'},4:{lv:'Exceptional',tx:'Delivers at scale; high-quality decisions under ambiguity; builds execution norms that lift team performance.'}},
+  ADAPT:{1:{lv:'Limited',tx:'Struggles to adjust when priorities change; persists with failing approaches.'},2:{lv:'Basic',tx:'Adjusts with guidance; solutions often surface-level.'},3:{lv:'Proficient',tx:'Adjusts quickly; proposes practical improvements; learns from feedback.'},4:{lv:'Exceptional',tx:'Drives innovation; leads change with confidence; creates environment of continuous improvement.'}},
+  ALIGN:{1:{lv:'Limited',tx:'Works in isolation; rarely collaborates; may undermine team direction.'},2:{lv:'Basic',tx:'Participates when directed; keeps information in silos.'},3:{lv:'Proficient',tx:'Actively collaborates cross-functionally; aligns work with team goals; models org values.'},4:{lv:'Exceptional',tx:'Builds coalitions; removes silos; galvanises others around shared goals; shapes culture positively.'}},
+  ANTICIPATE:{1:{lv:'Limited',tx:'Rarely looks ahead; reactive; misses early warning signs.'},2:{lv:'Basic',tx:'Reacts after changes occur; limited foresight.'},3:{lv:'Proficient',tx:'Anticipates risks; flags issues early; acquires skills for future needs.'},4:{lv:'Exceptional',tx:'Strategic foresight; identifies trends others miss; prepares team for future scenarios.'}}
+};
+
+// ══════════════ STATE ══════════════
+let employees=[], accessUsers=[], ratings={}, mgrOv={}, skipConf={}, buOv={}, auditLog=[];
+let CU=null;
+// OTP state
+let pendingOTP=null, pendingUser=null, otpExpiry=null;
+
+// ══════════════ ID NORMALISATION ══════════════
+// Strip all whitespace, convert to string, remove .0 suffix from floats
+function nid(v){ return String(v==null?'':v).trim().replace(/\.0+$/,'').replace(/\s+/g,''); }
+// Normalise column key for fuzzy matching
+function nk(s){ return String(s||'').toLowerCase().replace(/[\s_\-\.]+/g,''); }
+
+function fv(row,...keys){
+  for(const k of keys){
+    const norm=nk(k);
+    const found=Object.keys(row).find(rk=>nk(rk)===norm);
+    if(found!==undefined){
+      const val=row[found];
+      if(val===null||val===undefined) continue;
+      const s=String(val).trim().replace(/\.0+$/,'');
+      if(s!=='') return s;
+    }
+  }
+  return '';
+}
+
+function dbg(msg){ const el=document.getElementById('dbg'); el.innerHTML+=msg+'<br>'; el.scrollTop=el.scrollHeight; }
+
+// ══════════════ FILE LOADING ══════════════
+function loadEmp(inp){
+  const f=inp.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      dbg(`📋 Emp file: sheets = [${wb.SheetNames.join(', ')}]`);
+      let found=false;
+      for(const sn of wb.SheetNames){
+        const ws=wb.Sheets[sn];
+        const rows=XLSX.utils.sheet_to_json(ws,{defval:null,raw:false}); // raw:false → everything as string
+        if(!rows.length) continue;
+        const sample=rows[0];
+        dbg(`  Sheet "${sn}" cols: ${Object.keys(sample).join(' | ')}`);
+        const hasId=Object.keys(sample).some(k=>nk(k).includes('empid')||nk(k)==='empid');
+        const hasMgr=Object.keys(sample).some(k=>nk(k).includes('managername')||nk(k).includes('mgrname'));
+        if(!hasId){dbg(`  → skipped (no emp id col)`);continue;}
+        employees=rows.map(r=>({
+          empId:       nid(fv(r,'Emp ID','EmpID','emp_id','Emp_ID','Employee ID','EmployeeID')),
+          name:        fv(r,'Full Name','FullName','Name','full_name'),
+          designation: fv(r,'Designation'),
+          sector:      fv(r,'Sector'),
+          businessUnit:fv(r,'Business Unit','BusinessUnit','Business_Unit','BU'),
+          function:    fv(r,'Function'),
+          managerName: fv(r,'Manager Name','ManagerName','Manager_Name','mgr_name','Mgr Name'),
+          managerEmpId:nid(fv(r,'Manager Emp ID','ManagerEmpID','Manager_Emp_ID','mgr_emp_id','Manager Emp Id','ManagerEmpId')),
+          email:       fv(r,'Email','email','Email ID','EmailID').toLowerCase(),
+          tenure:      parseFloat(fv(r,'Tenure')||'0')||0,
+          tenureGroup: (parseFloat(fv(r,'Tenure')||'0')||0)<=3?'0-3 years':'3+ years',
+          location:    fv(r,'Location'),
+          level:       fv(r,'Level'),
+        })).filter(e=>e.empId&&e.empId!=='');
+        dbg(`  → Parsed ${employees.length} employees`);
+        dbg(`  → Sample: ${employees[0]?.name} | mgrEmpId="${employees[0]?.managerEmpId}" | email="${employees[0]?.email}"`);
+        found=true; break;
+      }
+      if(!found||!employees.length){setUpmsg('Could not find employee data. Check column names.','err');return;}
+      setZone('ez','el',`✓ ${employees.length} employees loaded`,true);
+      setUpmsg('','');
+    }catch(err){dbg('❌ Emp parse error: '+err.message);setUpmsg('Parse error: '+err.message,'err');}
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+function loadAcc(inp){
+  const f=inp.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      dbg(`🔐 Acc file: sheets = [${wb.SheetNames.join(', ')}]`);
+      let found=false;
+      for(const sn of wb.SheetNames){
+        if(/instruct|change|log/i.test(sn)) continue;
+        const ws=wb.Sheets[sn];
+        // Try multiple row offsets to handle banner/instruction rows
+        for(const skip of [0,1,2,3,4]){
+          const rows=XLSX.utils.sheet_to_json(ws,{defval:null,raw:false,range:skip});
+          if(!rows.length) continue;
+          const sample=rows[0];
+          const hasRole=Object.keys(sample).some(k=>nk(k)==='role'||nk(k)==='roles');
+          const hasId=Object.keys(sample).some(k=>nk(k).includes('id'));
+          if(!hasRole||!hasId) continue;
+          dbg(`  Sheet "${sn}" range:${skip} cols: ${Object.keys(sample).join(' | ')}`);
+          const parsed=rows.map(r=>({
+            empId:       nid(fv(r,'Emp_ID','EmpID','Emp ID','Employee ID','emp_id')),
+            name:        fv(r,'Name','Full Name','FullName'),
+            email:       fv(r,'Email','email','Email ID','EmailID','work_email').toLowerCase(),
+            roles:       fv(r,'Roles','Role','role','roles'),
+            businessUnit:fv(r,'Business_Unit','Business Unit','BusinessUnit','BU'),
+            sector:      fv(r,'Sector'),
+            mgrIds:      fv(r,'Manages_Manager_IDs','Manages Manager IDs','Scope','manages_manager_ids','ManagerIDs','Manages_Mgr_IDs'),
+            active:      fv(r,'Active','Active (Yes/No)','Active\n(Yes/No)','active'),
+          })).filter(u=>{
+            // Filter out header/description rows: must have a roles value that looks like a real role
+            const r=String(u.roles||'').trim();
+            return u.empId && r && /Manager|BUHR|BU.Head|Skip/i.test(r);
+          });
+          if(!parsed.length) continue;
+          accessUsers=parsed;
+          dbg(`  → Parsed ${accessUsers.length} users`);
+          parsed.forEach(u=>dbg(`    ${u.empId} | ${u.name} | ${u.email} | ${u.roles}`));
+          found=true; break;
+        }
+        if(found) break;
+      }
+      if(!found||!accessUsers.length){setUpmsg('Could not read access config. Check it has Emp_ID, Name, Roles, Email columns.','err');return;}
+      setZone('az','al',`✓ ${accessUsers.length} users loaded`,true);
+      setUpmsg('','');
+    }catch(err){dbg('❌ Acc parse error: '+err.message);setUpmsg('Parse error: '+err.message,'err');}
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+function setZone(zid,lid,msg,ok){document.getElementById(lid).textContent=msg;document.getElementById(zid).classList.toggle('ok',ok);}
+function setUpmsg(msg,type){document.getElementById('upmsg').innerHTML=msg?`<div class="alert al-${type}">${msg}</div>`:''; }
+
+// ══════════════ OTP LOGIN FLOW ══════════════
+function goToEmailStep(){
+  if(!employees.length&&!accessUsers.length){setUpmsg('Upload both files first.','warn');return;}
+  if(!employees.length){setUpmsg('Upload the employee data file.','warn');return;}
+  if(!accessUsers.length){setUpmsg('Upload the access config file.','warn');return;}
+  show('step-email'); hide('step-upload'); hide('step-otp');
+}
+
+function backToUpload(){show('step-upload');hide('step-email');hide('step-otp');}
+
+function sendOTP(){
+  const email=document.getElementById('email-inp').value.trim().toLowerCase();
+  document.getElementById('email-msg').innerHTML='';
+  if(!email||!email.includes('@')){
+    document.getElementById('email-msg').innerHTML='<div class="alert al-err">Enter a valid email address.</div>';return;
+  }
+  // Find user by email — check access config first, then employee file as fallback
+  let user=accessUsers.find(u=>u.email===email);
+  if(!user){
+    // Fallback: match email in employee file and see if that emp id is in access config
+    const emp=employees.find(e=>e.email===email);
+    if(emp) user=accessUsers.find(u=>u.empId===emp.empId);
+  }
+  if(!user){
+    document.getElementById('email-msg').innerHTML='<div class="alert al-err">✗ Email not found in access config. Check the file or contact your HR admin.</div>';
+    dbg(`❌ Login attempt: "${email}" not found. Known emails: ${accessUsers.map(u=>u.email).join(', ')}`);
+    return;
+  }
+  // Generate 6-digit OTP
+  const otp=String(Math.floor(100000+Math.random()*900000));
+  pendingOTP=otp; pendingUser=user; otpExpiry=Date.now()+5*60*1000;
+  // Show OTP (in production this would be emailed)
+  document.getElementById('otp-code').textContent=otp;
+  document.getElementById('otp-email-shown').textContent=email;
+  document.getElementById('otp-inp').value='';
+  document.getElementById('otp-msg').innerHTML='';
+  show('step-otp'); hide('step-email');
+  // Start countdown on resend button
+  startResendTimer();
+  dbg(`✓ OTP generated for ${user.name} (${email}): ${otp}`);
+}
+
+function resendOTP(){
+  const otp=String(Math.floor(100000+Math.random()*900000));
+  pendingOTP=otp; otpExpiry=Date.now()+5*60*1000;
+  document.getElementById('otp-code').textContent=otp;
+  document.getElementById('otp-inp').value='';
+  document.getElementById('otp-msg').innerHTML='';
+  startResendTimer(); toast('New OTP generated.');
+}
+
+let resendTimer=null;
+function startResendTimer(){
+  const btn=document.getElementById('resend-btn');
+  btn.disabled=true; let secs=30;
+  btn.textContent=`Resend (${secs}s)`;
+  if(resendTimer) clearInterval(resendTimer);
+  resendTimer=setInterval(()=>{
+    secs--;
+    if(secs<=0){clearInterval(resendTimer);btn.disabled=false;btn.textContent='Resend OTP';}
+    else btn.textContent=`Resend (${secs}s)`;
+  },1000);
+}
+
+function verifyOTP(){
+  const entered=document.getElementById('otp-inp').value.trim();
+  const msgEl=document.getElementById('otp-msg');
+  msgEl.innerHTML='';
+  if(!pendingOTP){msgEl.innerHTML='<div class="alert al-err">Session expired. Start over.</div>';return;}
+  if(Date.now()>otpExpiry){msgEl.innerHTML='<div class="alert al-err">OTP expired. Request a new one.</div>';pendingOTP=null;return;}
+  if(entered!==pendingOTP){msgEl.innerHTML='<div class="alert al-err">✗ Incorrect OTP. Try again.</div>';return;}
+  // Success
+  pendingOTP=null;
+  CU=buildCtx(pendingUser);
+  document.getElementById('login-screen').style.display='none';
+  const app=document.getElementById('app'); app.style.display='flex'; app.style.flexDirection='column';
+  initApp();
+}
+
+function show(id){document.getElementById(id).style.display='block';}
+function hide(id){document.getElementById(id).style.display='none';}
+
+// ══════════════ BUILD USER CONTEXT ══════════════
+function buildCtx(u){
+  const roles=String(u.roles).split('|').map(r=>r.trim()).filter(Boolean);
+  const mgrIds=(u.mgrIds||'').split(',').map(s=>nid(s)).filter(Boolean);
+  dbg(`buildCtx: ${u.name} roles=[${roles}] mgrIds=[${mgrIds}] empId="${u.empId}"`);
+  const ctx={...u, roles, mgrIds,
+    isManager: roles.some(r=>/^manager$/i.test(r)),
+    isSkip:    roles.some(r=>/skip/i.test(r)),
+    isBuHead:  roles.some(r=>/bu.?head/i.test(r)),
+    isBuhr:    roles.some(r=>/^buhr$/i.test(r)),
+    primaryRole: roles[0],
+  };
+  if(ctx.isManager){
+    ctx.myEmps=employees.filter(e=>nid(e.managerEmpId)===nid(ctx.empId));
+    dbg(`  myEmps (${ctx.myEmps.length}): looking for managerEmpId="${nid(ctx.empId)}" among [${[...new Set(employees.map(e=>e.managerEmpId))].join(',')}]`);
+    if(!ctx.myEmps.length) dbg(`  ⚠ No direct reports found! Check Manager_Emp_ID in employee file matches "${ctx.empId}" in access config.`);
+  }
+  if(ctx.isSkip){
+    ctx.skipEmps=employees.filter(e=>mgrIds.includes(nid(e.managerEmpId)));
+    ctx.skipMgrIds=mgrIds;
+    dbg(`  skipEmps (${ctx.skipEmps.length}) for mgrIds [${mgrIds}]`);
+  }
+  if(ctx.isBuHead){
+    ctx.buEmps=mgrIds.length
+      ? employees.filter(e=>mgrIds.includes(nid(e.managerEmpId)))
+      : employees.filter(e=>e.businessUnit===ctx.businessUnit||e.sector===ctx.businessUnit);
+    dbg(`  buEmps (${ctx.buEmps.length})`);
+  }
+  if(ctx.isBuhr){
+    ctx.hrEmps=employees.filter(e=>e.sector===ctx.sector||e.businessUnit===ctx.sector||e.businessUnit===ctx.businessUnit);
+    dbg(`  hrEmps (${ctx.hrEmps.length})`);
+  }
+  return ctx;
+}
+
+function logout(){
+  CU=null; pendingOTP=null; pendingUser=null;
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  show('step-upload'); hide('step-email'); hide('step-otp');
+  document.getElementById('email-inp').value='';
+  document.getElementById('otp-inp').value='';
+}
+
+// ══════════════ APP INIT ══════════════
+function initApp(){
+  const rcols={Manager:'#534AB7',Skip_Manager:'#0F6E56',BU_Head:'#993C1D',BUHR:'#BA7517'};
+  const rbgs ={Manager:'#EEEDFE',Skip_Manager:'#E1F5EE',BU_Head:'#FAECE7',BUHR:'#FAEEDA'};
+  const pr=CU.roles[0];
+  const inits=CU.name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('avt').textContent=inits;
+  document.getElementById('avt').style.cssText=`background:${rbgs[pr]||'#eee'};color:${rcols[pr]||'#333'};width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;flex-shrink:0`;
+  document.getElementById('un').textContent=cap(CU.name);
+  document.getElementById('ur').textContent=CU.email||(CU.businessUnit||'');
+  const pillCls={Manager:'b-mg',Skip_Manager:'b-sk','Skip Manager':'b-sk',BU_Head:'b-bh','BU Head':'b-bh',BUHR:'b-hr'};
+  document.getElementById('rpills').innerHTML=CU.roles.map(r=>`<span class="b rpill ${pillCls[r]||'b-pe'}">${r.replace('_',' ')}</span>`).join('');
+  renderSidebar(); renderBars(); navTo(defaultPage());
+}
+
+function defaultPage(){
+  if(CU.isManager) return 'rating';
+  if(CU.isSkip)    return 'skip';
+  if(CU.isBuHead)  return 'buhead';
+  return 'dashboard';
+}
+
+function renderSidebar(){
+  let h='';
+  if(CU.isManager){h+=ns('My Team');h+=ni('rating','✎','Rate Employees',pendBadge());h+=ni('results','◆','My Results');}
+  if(CU.isSkip)   {h+=ns('Skip Review');h+=ni('skip','✔','Review & Confirm',skipBadge());}
+  if(CU.isBuHead) {h+=ns('BU Actions');h+=ni('buhead','◈','Override & Finalise');}
+  if(CU.isSkip||CU.isBuHead||CU.isBuhr){h+=ns('Analytics');h+=ni('dashboard','▦','Dashboard');h+=ni('central','≡','Central Sheet');h+=ni('overrides','⚠','Override Log');}
+  h+=ns('Reference'); h+=ni('bars','?','BARS Scale');
+  document.getElementById('sidebar').innerHTML=h;
+  // Populate manager filter
+  const scope=visibleEmps();
+  const mgrs=[...new Set(scope.map(e=>e.managerName))];
+  document.getElementById('fm').innerHTML='<option value="">All Managers</option>'+mgrs.map(m=>`<option value="${m}">${cap(m)}</option>`).join('');
+}
+
+function ns(t){return `<div class="ns">${t}</div>`;}
+function ni(id,icon,lbl,badge=''){
+  return `<div class="ni" id="nav-${id}" onclick="navTo('${id}')">
+    <span class="ico">${icon}</span>${lbl}${badge?`<span class="nbg">${badge}</span>`:''}
+  </div>`;
+}
+function navTo(pg){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+pg)?.classList.add('active');
+  document.getElementById('nav-'+pg)?.classList.add('active');
+  ({rating:renderRating,results:renderResults,skip:renderSkip,buhead:renderBuHead,dashboard:renderDash,central:renderCentral,overrides:renderOverrides})[pg]?.();
+}
+
+// ══════════════ SCOPE ══════════════
+function visibleEmps(){
+  if(CU.isBuHead) return CU.buEmps||[];
+  if(CU.isSkip)   return CU.skipEmps||[];
+  if(CU.isBuhr)   return CU.hrEmps||[];
+  return CU.myEmps||[];
+}
+
+// ══════════════ SCORING ══════════════
+function calcScore(empId){
+  const r=ratings[empId];
+  if(!r||!r.ACT||!r.ADAPT||!r.ALIGN||!r.ANTICIPATE) return null;
+  return r.ACT*.20+r.ADAPT*.30+r.ALIGN*.30+r.ANTICIPATE*.20;
+}
+function sysDec(empId,pool){
+  const e=pool.find(x=>x.empId===empId); if(!e) return 'Pending';
+  const grp=pool.filter(x=>x.tenureGroup===e.tenureGroup);
+  const sc=grp.map(x=>({id:x.empId,s:calcScore(x.empId)})).filter(x=>x.s!==null);
+  if(!sc.find(x=>x.id===empId)) return 'Pending';
+  const vals=sc.map(x=>x.s).sort((a,b)=>b-a);
+  const cut=Math.ceil(vals.length*.25)-1; const cs=vals[cut];
+  const above=vals.filter(s=>s>cs).length; const at=vals.filter(s=>s===cs).length;
+  const isTie=at>1&&above<Math.ceil(vals.length*.25);
+  const my=calcScore(empId);
+  if(my>cs) return 'HiPo'; if(my===cs&&isTie) return 'Tie'; if(my===cs) return 'HiPo';
+  return my>=2.5?'Watch':'Developing';
+}
+function effStatus(empId,pool){
+  if(buOv[empId]) return buOv[empId].decision==='HiPo'?'HiPo (BU Head)':'Not HiPo (BU Head)';
+  if(skipConf[empId]?.decision==='Rejected') return 'Not HiPo (Skip Mgr)';
+  if(mgrOv[empId]) return mgrOv[empId].decision==='HiPo'?'HiPo (Override)':'Not HiPo (Override)';
+  return sysDec(empId,pool);
+}
+
+// ══════════════ RATING PAGE ══════════════
+function renderRating(){
+  if(!CU.isManager){document.getElementById('rbody').innerHTML=emptyS('Not available for your role.');return;}
+  const emps=CU.myEmps||[];
+  if(!emps.length){
+    document.getElementById('rbody').innerHTML=emptyS(`No direct reports found for your Emp ID (${CU.empId}).<br><br>Check that <strong>Manager_Emp_ID</strong> values in the employee file match your Emp ID exactly.<br><small style="color:var(--text3)">Debug: open the debug log on the upload screen.</small>`);
+    return;
+  }
+  const grps={'0-3 years':[],'3+ years':[]};
+  emps.forEach(e=>grps[e.tenureGroup].push(e));
+  let h='';
+  ['0-3 years','3+ years'].forEach(g=>{
+    const list=grps[g]; if(!list.length) return;
+    h+=`<div style="margin-bottom:20px"><div class="grphd"><span class="b b-mg">${g}</span><span style="font-size:12px;color:var(--text3)">${list.length} employee${list.length>1?'s':''}</span></div>`;
+    list.forEach(e=>h+=renderEmp(e,emps));
+    h+='</div>';
+  });
+  document.getElementById('rbody').innerHTML=h;
+  updateBadges();
+}
+
+function renderEmp(e,pool){
+  const r=ratings[e.empId]||{}; const locked=!!r.locked; const sc=calcScore(e.empId);
+  const sys=sysDec(e.empId,pool); const ov=mgrOv[e.empId];
+  return `<div class="eblock${locked?' locked':''}" id="eb-${e.empId}">
+    <div class="ehd" onclick="togB('${e.empId}')">
+      <div style="flex:1"><div class="ename">${cap(e.name)}</div>
+      <div class="emeta">${e.empId} · ${e.designation||''} · ${e.location||''} · ${e.tenure} yrs</div></div>
+      ${sc!==null?`<div class="sring ${sc>=3?'sh':sc>=2?'sm':'sl2'}">${sc.toFixed(2)}</div>`:`<span style="font-size:11px;color:var(--text3)">Unrated</span>`}
+      <span class="b ${locked?'b-ok':'b-pe'}" style="margin-left:8px">${locked?'🔒 Locked':'✎ Rate'}</span>
+      <span class="chev" style="margin-left:8px">▾</span>
+    </div>
+    <div class="epanel">
+      ${locked?`<div class="alert al-ok" style="margin-top:10px">✓ Locked. Score: <strong>${sc.toFixed(2)} / 4.00</strong></div>`:''}
+      <div class="cgrid">
+        ${Object.entries(COMP).map(([k,c])=>`
+          <div class="cc">
+            <div class="cn" style="color:${c.col}">${c.full}</div>
+            <div class="cw">Weight: ${(c.w*100).toFixed(0)}%</div>
+            <div class="bopts-row">
+            ${[1,2,3,4].map(n=>{const a=ANC[k][n];const sel=r[k]===n;
+              return '<label class="bopt'+(sel?' sel':'')+'"'+(locked?' style="pointer-events:none;opacity:.7"':'')+'>'+
+                '<input type="radio" name="r-'+e.empId+'-'+k+'" value="'+n+'" '+(sel?'checked':'')+' '+(locked?'disabled':'')+
+                ' onchange="setR(\''+e.empId+'\',\''+k+'\','+n+')">'+
+                '<div class="rlv">'+n+' — '+a.lv+'</div>'+
+                '<div class="rtx">'+a.tx+'</div>'+
+                '</label>';
+            }).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+      ${!locked?`<div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+        <button class="btn btn-primary btn-sm" onclick="lockR('${e.empId}')">🔒 Lock Rating</button>
+        <span style="font-size:11px;color:var(--text3)">Cannot be changed after locking</span>
+      </div>`:''}
+      ${locked?renderOvBox(e,sys,ov):''}
+    </div>
+  </div>`;
+}
+
+function renderOvBox(e,sys,ov){
+  if(sys==='Pending') return '';
+  return `<div class="ovbox">
+    <h4>⚙ System: <span class="b ${bc(sys)}">${sys}</span></h4>
+    ${sys==='Tie'?`<div class="alert al-warn" style="margin-bottom:8px;font-size:12px">⚠ Score tied at 25% boundary. A manager decision is required.</div>`:''}
+    ${ov?`<div class="alert al-ok" style="margin-bottom:8px">Override: <strong>${ov.decision}</strong> — "${ov.justification}" <button class="btn btn-sm btn-danger" onclick="rmMgrOv('${e.empId}')">Remove</button></div>`:''}
+    <label style="cursor:pointer;font-size:13px;display:flex;align-items:center;gap:6px" onclick="togOvf('ovf-${e.empId}')">
+      <input type="checkbox" style="accent-color:var(--amber)" ${ov?'checked':''}> Override recommendation
+    </label>
+    <div class="ovf${ov?' open':''}" id="ovf-${e.empId}">
+      <select id="od-${e.empId}" style="width:180px;margin-top:8px">
+        <option value="HiPo" ${ov?.decision==='HiPo'?'selected':''}>Mark as HiPo</option>
+        <option value="Not HiPo" ${ov?.decision==='Not HiPo'?'selected':''}>Remove from HiPo</option>
+      </select>
+      <textarea id="oj-${e.empId}" placeholder="Mandatory justification…" style="margin-top:6px">${ov?.justification||''}</textarea>
+      <button class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="saveMgrOv('${e.empId}')">Save Override</button>
+    </div>
+  </div>`;
+}
+
+function togB(id){document.getElementById('eb-'+id)?.classList.toggle('open');}
+function togOvf(id){document.getElementById(id)?.classList.toggle('open');}
+function setR(empId,k,v){
+  if(!ratings[empId]) ratings[empId]={};
+  if(ratings[empId].locked) return;
+  ratings[empId][k]=v;
+  document.querySelectorAll(`[name="r-${empId}-${k}"]`).forEach((el,i)=>el.parentElement.classList.toggle('sel',i===v-1));
+  const sc=calcScore(empId);
+  if(sc!==null){
+    const el=document.querySelector(`#eb-${empId} .sring`)||document.querySelector(`#eb-${empId} .ehd span[style*="Unrated"]`);
+    if(el) el.outerHTML=`<div class="sring ${sc>=3?'sh':sc>=2?'sm':'sl2'}">${sc.toFixed(2)}</div>`;
+  }
+}
+function lockR(empId){
+  const r=ratings[empId]||{};
+  if(!r.ACT||!r.ADAPT||!r.ALIGN||!r.ANTICIPATE){toast('Rate all 4 competencies first.','warn');return;}
+  ratings[empId].locked=true; ratings[empId].score=calcScore(empId);
+  log('Lock Rating',empId,`Score ${calcScore(empId).toFixed(2)}`);
+  renderRating(); toast('Locked: '+cap(employees.find(e=>e.empId===empId)?.name||''));
+}
+function saveAll(){
+  const emps=CU.myEmps||[];
+  const ready=emps.filter(e=>{const r=ratings[e.empId]||{};return!r.locked&&r.ACT&&r.ADAPT&&r.ALIGN&&r.ANTICIPATE;});
+  if(!ready.length){toast('No completed unlocked ratings to save.');return;}
+  ready.forEach(e=>{ratings[e.empId].locked=true;ratings[e.empId].score=calcScore(e.empId);log('Lock Rating',e.empId,`Score ${calcScore(e.empId).toFixed(2)}`);});
+  renderRating(); toast(`Locked ${ready.length} rating${ready.length>1?'s':''}.`);
+}
+function saveMgrOv(empId){
+  const d=document.getElementById(`od-${empId}`)?.value;
+  const j=document.getElementById(`oj-${empId}`)?.value?.trim();
+  if(!j){toast('Justification is mandatory.','warn');return;}
+  mgrOv[empId]={by:CU.name,role:'Manager',decision:d,justification:j,date:today()};
+  log('Manager Override',empId,`${d} — "${j}"`);
+  renderRating(); toast('Override saved.');
+}
+function rmMgrOv(empId){delete mgrOv[empId];renderRating();toast('Override removed.');}
+
+// ══════════════ RESULTS PAGE ══════════════
+function renderResults(){
+  const emps=CU.myEmps||[];
+  const grps={'0-3 years':[],'3+ years':[]};
+  emps.forEach(e=>grps[e.tenureGroup].push(e));
+  let h='';
+  ['0-3 years','3+ years'].forEach(g=>{
+    const list=grps[g]; if(!list.length) return;
+    const scored=list.filter(e=>calcScore(e.empId)!==null);
+    const hipos=list.filter(e=>['HiPo','Tie'].includes(sysDec(e.empId,list)));
+    h+=`<div style="margin-bottom:22px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <h3 style="font-size:15px;font-weight:600">${g}</h3>
+        <span class="b b-mg">${scored.length}/${list.length} rated</span>
+        <span class="b b-hi">${hipos.length} HiPo</span>
+      </div>`;
+    [...list].sort((a,b)=>(calcScore(b.empId)||0)-(calcScore(a.empId)||0)).forEach(e=>{
+      const sc=calcScore(e.empId);const eff=effStatus(e.empId,list);const ov=mgrOv[e.empId];
+      h+=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:11px 14px;display:flex;align-items:center;gap:10px;margin-bottom:7px">
+        <div style="flex:1"><div style="font-weight:500">${cap(e.name)}</div><div style="font-size:11px;color:var(--text3)">${e.empId} · ${e.tenureGroup} · ${e.tenure} yrs</div></div>
+        ${sc!==null?`<div class="sring ${sc>=3?'sh':sc>=2?'sm':'sl2'}">${sc.toFixed(2)}</div>`:''}
+        <div style="text-align:right"><span class="b ${bc(eff)}">${eff}</span>
+        ${ov?`<div style="font-size:10px;color:var(--text3);margin-top:2px">Override by ${cap(ov.by)}</div>`:''}
+        ${sc!==null?`<div style="font-size:10px;color:var(--text3);margin-top:2px">ACT:${ratings[e.empId]?.ACT} ADAPT:${ratings[e.empId]?.ADAPT} ALIGN:${ratings[e.empId]?.ALIGN} ANT:${ratings[e.empId]?.ANTICIPATE}</div>`:''}
+        </div></div>`;
+    });
+    h+='</div>';
+  });
+  document.getElementById('resbody').innerHTML=h||emptyS('No ratings yet.');
+}
+
+// ══════════════ SKIP PAGE ══════════════
+function renderSkip(){
+  const mgrIds=CU.skipMgrIds||[];
+  let h='';
+  mgrIds.forEach(mgrId=>{
+    const mgrEmps=employees.filter(e=>nid(e.managerEmpId)===nid(mgrId));
+    const mgrUser=accessUsers.find(u=>nid(u.empId)===nid(mgrId));
+    if(!mgrEmps.length) return;
+    const rated=mgrEmps.filter(e=>ratings[e.empId]?.locked);
+    const pct=Math.round(rated.length/mgrEmps.length*100);
+    const hipos=mgrEmps.filter(e=>['HiPo','Tie'].includes(sysDec(e.empId,mgrEmps)));
+    h+=`<div class="card" style="margin-bottom:18px">
+      <div class="chd"><div><div class="ct">${cap(mgrUser?.name||mgrId)}'s Team</div>
+      <div class="cs">${mgrEmps.length} employees · ${pct}% rated · ${hipos.length} HiPo/Tie</div></div>
+      <span class="b ${pct===100?'b-ok':'b-pe'}">${pct}%</span></div>
+      ${pct<100?`<div class="alert al-warn" style="margin-bottom:10px">⚠ Rating not yet complete. All employees should be rated before confirming.</div>`:''}
+      <div>`;
+    mgrEmps.filter(e=>calcScore(e.empId)!==null).sort((a,b)=>(calcScore(b.empId)||0)-(calcScore(a.empId)||0)).forEach(e=>{
+      const sc=calcScore(e.empId);const sys=sysDec(e.empId,mgrEmps);const sc2=skipConf[e.empId];
+      const showAct=sys==='HiPo'||sys==='Tie';
+      h+=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:11px 12px;margin-bottom:7px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="flex:1"><div style="font-weight:500;font-size:13px">${cap(e.name)}</div>
+          <div style="font-size:11px;color:var(--text3)">${e.empId} · ${e.tenureGroup} · Score: ${sc.toFixed(2)}</div></div>
+          <span class="b ${bc(sys)}">${sys}</span>
+          ${sc2?`<span class="b ${sc2.decision==='Confirmed'?'b-co':'b-rj'}">${sc2.decision==='Confirmed'?'✓ Confirmed':'✗ Rejected'}</span>`:''}
+          ${mgrOv[e.empId]?`<span class="b b-ov">Mgr override</span>`:''}
+        </div>
+        ${showAct?`<div class="confbox" style="margin-top:9px">
+          <h4>🔍 Skip Manager Decision</h4>
+          ${sc2?`<div class="alert al-ok" style="margin-bottom:7px">On record: <strong>${sc2.decision}</strong>${sc2.note?` — "${sc2.note}"`:''} <button class="btn btn-sm btn-danger" onclick="rmSkip('${e.empId}')">Remove</button></div>`:''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+            <div style="flex:1">
+              <select id="sd-${e.empId}" style="width:100%;margin-bottom:5px">
+                <option value="Confirmed" ${sc2?.decision==='Confirmed'?'selected':''}>✓ Confirm HiPo</option>
+                <option value="Rejected" ${sc2?.decision==='Rejected'?'selected':''}>✗ Reject / Remove</option>
+              </select>
+              <textarea id="sj-${e.empId}" placeholder="Justification (mandatory if rejecting)…" style="min-height:46px">${sc2?.note||''}</textarea>
+            </div>
+            <button class="btn btn-teal btn-sm" onclick="saveSkip('${e.empId}')">Save</button>
+          </div>
+        </div>`:''}
+      </div>`;
+    });
+    h+='</div></div>';
+  });
+  document.getElementById('skipbody').innerHTML=h||emptyS('No teams in your skip scope. Check Manages_Manager_IDs in access config.');
+  updateBadges();
+}
+function saveSkip(empId){
+  const d=document.getElementById(`sd-${empId}`)?.value;
+  const j=document.getElementById(`sj-${empId}`)?.value?.trim();
+  if(d==='Rejected'&&!j){toast('Justification mandatory when rejecting.','warn');return;}
+  skipConf[empId]={by:CU.name,decision:d,note:j,date:today()};
+  log('Skip '+d,empId,j||'No note'); renderSkip(); toast('Decision saved.'); updateBadges();
+}
+function rmSkip(empId){delete skipConf[empId];renderSkip();}
+
+// ══════════════ BU HEAD PAGE ══════════════
+function renderBuHead(){
+  const scope=CU.buEmps||[];
+  const byMgr={};
+  scope.forEach(e=>{if(!byMgr[e.managerName])byMgr[e.managerName]=[];byMgr[e.managerName].push(e);});
+  const rated=scope.filter(e=>ratings[e.empId]?.locked);
+  const hipos=scope.filter(e=>effStatus(e.empId,scope).startsWith('HiPo'));
+  let h=`<div class="g4" style="margin-bottom:18px">
+    <div class="stat"><div class="sv" style="color:var(--purple)">${rated.length}/${scope.length}</div><div class="sl">Rated</div><div class="pb"><div class="pf" style="width:${scope.length?rated.length/scope.length*100:0}%;background:var(--purple)"></div></div></div>
+    <div class="stat"><div class="sv" style="color:var(--teal)">${hipos.length}</div><div class="sl">HiPos</div></div>
+    <div class="stat"><div class="sv" style="color:var(--amber)">${Object.keys(mgrOv).filter(id=>scope.find(e=>e.empId===id)).length}</div><div class="sl">Mgr Overrides</div></div>
+    <div class="stat"><div class="sv" style="color:var(--coral)">${Object.keys(buOv).filter(id=>scope.find(e=>e.empId===id)).length}</div><div class="sl">Your Overrides</div></div>
+  </div>`;
+  Object.entries(byMgr).forEach(([mn,emps])=>{
+    h+=`<div class="card" style="margin-bottom:16px">
+      <div class="chd"><div class="ct">${cap(mn)}</div><span class="b b-mg">${emps.length} employees</span></div>
+      <div class="tbl-wrap"><table class="t"><thead><tr>
+        <th>Employee</th><th>Tenure</th><th>Score</th><th>System</th><th>Mgr Override</th><th>Skip</th><th>Final</th><th>BU Head Override</th>
+      </tr></thead><tbody>`;
+    emps.sort((a,b)=>(calcScore(b.empId)||0)-(calcScore(a.empId)||0)).forEach(e=>{
+      const sc=calcScore(e.empId);const sys=sysDec(e.empId,emps);
+      const ov=mgrOv[e.empId];const sk=skipConf[e.empId];const bov=buOv[e.empId];const eff=effStatus(e.empId,scope);
+      h+=`<tr>
+        <td><strong>${cap(e.name)}</strong><div style="font-size:10px;color:var(--text3)">${e.empId}</div></td>
+        <td>${e.tenure}y <span style="font-size:10px;color:var(--text3)">${e.tenureGroup}</span></td>
+        <td><strong>${sc!==null?sc.toFixed(2):'—'}</strong></td>
+        <td><span class="b ${bc(sys)}">${sys}</span></td>
+        <td>${ov?`<span class="b b-ov">${ov.decision}</span><div style="font-size:10px;color:var(--text3)">"${(ov.justification||'').substring(0,35)}…"</div>`:'—'}</td>
+        <td>${sk?`<span class="b ${sk.decision==='Confirmed'?'b-co':'b-rj'}">${sk.decision}</span>`:'—'}</td>
+        <td><span class="b ${bc(eff)}">${eff}</span></td>
+        <td>${buOvCell(e,sys,bov)}</td>
+      </tr>`;
+    });
+    h+='</tbody></table></div></div>';
+  });
+  document.getElementById('buhbody').innerHTML=h||emptyS('No employees in BU scope.');
+}
+function buOvCell(e,sys,bov){
+  if(sys==='Pending') return '<span style="font-size:11px;color:var(--text3)">Not rated</span>';
+  return `<div style="min-width:210px">
+    ${bov?`<div style="font-size:11px;color:var(--teal-t);margin-bottom:3px">✓ ${bov.decision}</div>`:''}
+    <select id="bd-${e.empId}" style="width:100%;margin-bottom:3px;font-size:12px">
+      <option value="">— No override —</option>
+      <option value="HiPo" ${bov?.decision==='HiPo'?'selected':''}>Mark as HiPo</option>
+      <option value="Not HiPo" ${bov?.decision==='Not HiPo'?'selected':''}>Remove from HiPo</option>
+    </select>
+    <textarea id="bj-${e.empId}" placeholder="Mandatory justification…" style="min-height:40px;font-size:12px">${bov?.justification||''}</textarea>
+    <div style="display:flex;gap:4px;margin-top:3px">
+      <button class="btn btn-teal btn-sm" onclick="saveBuOv('${e.empId}')">Save</button>
+      ${bov?`<button class="btn btn-sm btn-danger" onclick="rmBuOv('${e.empId}')">Remove</button>`:''}
+    </div>
+  </div>`;
+}
+function saveBuOv(empId){
+  const d=document.getElementById(`bd-${empId}`)?.value;const j=document.getElementById(`bj-${empId}`)?.value?.trim();
+  if(!d){toast('Select a decision.','warn');return;}if(!j){toast('Justification is mandatory.','warn');return;}
+  buOv[empId]={by:CU.name,decision:d,justification:j,date:today()};
+  log('BU Head Override',empId,`${d} — "${j}"`); renderBuHead(); toast('BU Head override saved.');
+}
+function rmBuOv(empId){delete buOv[empId];renderBuHead();toast('Override removed.');}
+
+// ══════════════ DASHBOARD ══════════════
+function renderDash(){
+  const scope=visibleEmps();
+  const rated=scope.filter(e=>ratings[e.empId]?.locked);
+  const hipos=scope.filter(e=>effStatus(e.empId,scope).startsWith('HiPo'));
+  const ties=scope.filter(e=>sysDec(e.empId,scope)==='Tie');
+  const allOvs=[...new Set([...Object.keys(mgrOv),...Object.keys(skipConf),...Object.keys(buOv)])].filter(id=>scope.find(e=>e.empId===id));
+  const mgrs=[...new Set(scope.map(e=>e.managerName))];
+  const mgrSt=mgrs.map(mn=>{
+    const emps=scope.filter(e=>e.managerName===mn);
+    const rt=emps.filter(e=>ratings[e.empId]?.locked);
+    const hi=emps.filter(e=>effStatus(e.empId,emps).startsWith('HiPo'));
+    const ti=emps.filter(e=>sysDec(e.empId,emps)==='Tie');
+    const pct=emps.length?Math.round(rt.length/emps.length*100):0;
+    return{mn,total:emps.length,rated:rt.length,hipos:hi.length,ties:ti.length,pct};
+  });
+  let h=`<div class="g4" style="margin-bottom:18px">
+    <div class="stat"><div class="sv" style="color:var(--purple)">${rated.length}/${scope.length}</div><div class="sl">Employees Rated</div><div class="pb"><div class="pf" style="width:${scope.length?rated.length/scope.length*100:0}%;background:var(--purple)"></div></div></div>
+    <div class="stat"><div class="sv" style="color:var(--teal)">${hipos.length}</div><div class="sl">HiPos</div><div class="ss">${rated.length?Math.round(hipos.length/rated.length*100):0}% of rated</div></div>
+    <div class="stat"><div class="sv" style="color:var(--amber)">${ties.length}</div><div class="sl">Ties Pending</div></div>
+    <div class="stat"><div class="sv" style="color:var(--coral)">${allOvs.length}</div><div class="sl">Total Overrides</div></div>
+  </div>
+  <div class="g2" style="margin-bottom:18px">
+    <div class="card"><div class="chd"><div class="ct">Manager Completion</div></div>
+      ${mgrSt.map(s=>`<div style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+          <span style="font-size:13px;font-weight:500">${cap(s.mn)}</span>
+          <span style="font-size:12px;color:var(--text3)">${s.rated}/${s.total} <span class="b ${s.pct===100?'b-ok':'b-pe'}">${s.pct}%</span></span>
+        </div><div class="pb"><div class="pf" style="width:${s.pct}%;background:${s.pct===100?'var(--teal)':'var(--purple)'}"></div></div>
+      </div>`).join('')}
+    </div>
+    <div class="card"><div class="chd"><div class="ct">HiPos by Manager</div></div>
+      ${mgrSt.map(s=>`<div class="bar-row">
+        <div class="bar-lbl">${cap(s.mn).split(' ')[0]}</div>
+        <div class="bar-trk"><div class="bar-fill" style="width:${s.total?s.hipos/s.total*100:0}%;background:var(--teal)"></div></div>
+        <div class="bar-val">${s.hipos}<span style="color:var(--text3)">/${s.total}</span></div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+  const scored=scope.map(e=>calcScore(e.empId)).filter(s=>s!==null);
+  if(scored.length){
+    const bins=[{l:'1.0–1.9',min:1,max:2,c:0},{l:'2.0–2.4',min:2,max:2.5,c:0},{l:'2.5–2.9',min:2.5,max:3,c:0},{l:'3.0–3.4',min:3,max:3.5,c:0},{l:'3.5–4.0',min:3.5,max:4.01,c:0}];
+    scored.forEach(s=>{const b=bins.find(b=>s>=b.min&&s<b.max);if(b)b.c++;});
+    const mx=Math.max(...bins.map(b=>b.c),1);
+    h+=`<div class="card"><div class="chd"><div class="ct">Score Distribution</div></div>
+      ${bins.map(b=>`<div class="bar-row"><div class="bar-lbl">${b.l}</div><div class="bar-trk"><div class="bar-fill" style="width:${b.c/mx*100}%;background:var(--purple)"></div></div><div class="bar-val">${b.c}</div></div>`).join('')}
+    </div>`;
+  }
+  document.getElementById('dashbody').innerHTML=h;
+}
+
+// ══════════════ CENTRAL SHEET ══════════════
+function renderCentral(){
+  const scope=visibleEmps();
+  const fM=document.getElementById('fm')?.value||'';
+  const fS=document.getElementById('fs')?.value||'';
+  const fG=document.getElementById('fg')?.value||'';
+  const emps=scope.filter(e=>{
+    if(fM&&e.managerName!==fM)return false;
+    if(fG&&e.tenureGroup!==fG)return false;
+    if(fS){const eff=effStatus(e.empId,scope);if(!eff.startsWith(fS))return false;}
+    return true;
+  });
+  let h=`<table class="t"><thead><tr>
+    <th>Emp ID</th><th>Name</th><th>Manager</th><th>Tenure</th><th>Group</th>
+    <th>ACT</th><th>ADAPT</th><th>ALIGN</th><th>ANT</th><th>Score</th>
+    <th>System</th><th>Mgr Override</th><th>Skip</th><th>BU Head</th><th>Final</th>
+  </tr></thead><tbody>`;
+  emps.forEach(e=>{
+    const r=ratings[e.empId]||{};const sc=calcScore(e.empId);
+    const sys=sysDec(e.empId,scope);const eff=effStatus(e.empId,scope);
+    const ov=mgrOv[e.empId];const sk=skipConf[e.empId];const bov=buOv[e.empId];
+    h+=`<tr>
+      <td style="font-size:11px;color:var(--text3)">${e.empId}</td>
+      <td><strong>${cap(e.name)}</strong></td>
+      <td style="font-size:12px">${cap(e.managerName).split(' ')[0]}</td>
+      <td style="text-align:center">${e.tenure}y</td>
+      <td><span class="b b-mg" style="font-size:10px">${e.tenureGroup}</span></td>
+      <td style="text-align:center">${r.ACT||'—'}</td><td style="text-align:center">${r.ADAPT||'—'}</td>
+      <td style="text-align:center">${r.ALIGN||'—'}</td><td style="text-align:center">${r.ANTICIPATE||'—'}</td>
+      <td style="text-align:center;font-weight:600">${sc!==null?sc.toFixed(2):'—'}</td>
+      <td><span class="b ${bc(sys)}">${sys}</span></td>
+      <td>${ov?`<span class="b b-ov">${ov.decision}</span>`:'—'}</td>
+      <td>${sk?`<span class="b ${sk.decision==='Confirmed'?'b-co':'b-rj'}">${sk.decision}</span>`:'—'}</td>
+      <td>${bov?`<span class="b b-co">${bov.decision}</span>`:'—'}</td>
+      <td><span class="b ${bc(eff)}">${eff}</span></td>
+    </tr>`;
+  });
+  h+='</tbody></table>';
+  document.getElementById('ctbl').innerHTML=h;
+}
+
+// ══════════════ OVERRIDE LOG ══════════════
+function renderOverrides(){
+  if(!auditLog.length){document.getElementById('ovtbl').innerHTML=emptyS('No actions recorded yet.');return;}
+  const rollCls={Manager:'b-mg',Skip_Manager:'b-sk','Skip Manager':'b-sk',BU_Head:'b-bh','BU Head':'b-bh',BUHR:'b-hr'};
+  let h=`<table class="t"><thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Employee</th><th>Detail</th></tr></thead><tbody>`;
+  [...auditLog].reverse().forEach(l=>{
+    h+=`<tr>
+      <td style="font-size:11px;color:var(--text3);white-space:nowrap">${l.ts}</td>
+      <td style="font-size:12px">${cap(l.by)}</td>
+      <td><span class="b ${rollCls[l.role]||'b-pe'}">${l.role.replace('_',' ')}</span></td>
+      <td style="font-size:12px">${l.action}</td>
+      <td style="font-size:12px">${cap(l.empName)}<div style="font-size:10px;color:var(--text3)">${l.empId}</div></td>
+      <td style="font-size:12px;max-width:250px;word-break:break-word">${l.detail}</td>
+    </tr>`;
+  });
+  h+='</tbody></table>';
+  document.getElementById('ovtbl').innerHTML=h;
+}
+
+// ══════════════ BARS REFERENCE ══════════════
+function renderBars(){
+  const cols={ACT:'var(--purple)',ADAPT:'var(--teal)',ALIGN:'var(--amber)',ANTICIPATE:'var(--coral)'};
+  const bgs={ACT:'var(--purple-l)',ADAPT:'var(--teal-l)',ALIGN:'var(--amber-l)',ANTICIPATE:'var(--coral-l)'};
+  let h='<div style="display:flex;flex-direction:column;gap:14px">';
+  Object.entries(COMP).forEach(([k,c])=>{
+    h+=`<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <div style="width:4px;height:32px;background:${cols[k]};border-radius:2px"></div>
+      <div><div style="font-size:15px;font-weight:600;color:${cols[k]}">${c.full}</div>
+      <div style="font-size:11px;color:var(--text3)">Weight: ${(c.w*100).toFixed(0)}%</div></div></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        ${[1,2,3,4].map(n=>{const a=ANC[k][n];return `<div style="border:1px solid var(--border);border-radius:7px;padding:10px;background:${n>=3?bgs[k]:'var(--surface2)'}">
+          <div style="font-size:11px;font-weight:700;color:${cols[k]};margin-bottom:3px">${n} — ${a.lv}</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.45">${a.tx}</div>
+        </div>`;}).join('')}
+      </div></div>`;
+  });
+  h+='</div>';
+  document.getElementById('barsbody').innerHTML=h;
+}
+
+// ══════════════ EXPORT ══════════════
+function exportCSV(){
+  const scope=visibleEmps();
+  const rows=[['Emp ID','Name','Designation','Manager','Tenure','Group','ACT','ADAPT','ALIGN','ANT','Score','System','Mgr Override','Skip','BU Head','Final','Justification']];
+  scope.forEach(e=>{
+    const r=ratings[e.empId]||{};const sc=calcScore(e.empId);
+    const sys=sysDec(e.empId,scope);const eff=effStatus(e.empId,scope);
+    const ov=mgrOv[e.empId];const sk=skipConf[e.empId];const bov=buOv[e.empId];
+    rows.push([e.empId,e.name,e.designation,e.managerName,e.tenure,e.tenureGroup,r.ACT||'',r.ADAPT||'',r.ALIGN||'',r.ANTICIPATE||'',sc?sc.toFixed(2):'',sys,ov?ov.decision:'',sk?sk.decision:'',bov?bov.decision:'',eff,ov?.justification||sk?.note||bov?.justification||'']);
+  });
+  const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='hipo_export_'+today().replace(/\//g,'-')+'.csv';a.click();toast('Exported.');
+}
+
+// ══════════════ UTILS ══════════════
+function cap(s=''){return s.split(' ').map(w=>w?w[0].toUpperCase()+w.slice(1).toLowerCase():'').join(' ');}
+function today(){return new Date().toLocaleDateString('en-IN');}
+function emptyS(msg){return `<div class="empty-s"><div class="ei">📋</div><p>${msg}</p></div>`;}
+function toast(msg,type){
+  const t=document.getElementById('toast');t.textContent=msg;
+  t.style.background=type==='warn'?'var(--amber-t)':'var(--text)';
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3200);
+}
+function bc(d=''){
+  if(d.startsWith('HiPo'))return 'b-hi';if(d==='Watch')return 'b-wa';
+  if(d==='Tie')return 'b-ti';if(d.includes('Not HiPo')||d==='Developing')return 'b-de';
+  return 'b-pe';
+}
+function log(action,empId,detail){
+  if(!CU) return;
+  auditLog.push({ts:new Date().toLocaleString('en-IN'),by:CU.name,role:CU.roles[0],action,empId,empName:employees.find(e=>e.empId===empId)?.name||empId,detail});
+}
+function pendBadge(){const p=(CU.myEmps||[]).filter(e=>!ratings[e.empId]?.locked).length;return p>0?p:'';}
+function skipBadge(){
+  const emps=CU.skipEmps||[];
+  const p=emps.filter(e=>{const s=sysDec(e.empId,emps);return(s==='HiPo'||s==='Tie')&&!skipConf[e.empId];}).length;
+  return p>0?p:'';
+}
+function updateBadges(){
+  const pb=document.querySelector('#nav-rating .nbg');
+  if(pb){const p=pendBadge();pb.textContent=p;pb.style.display=p?'':'none';}
+  const sb=document.querySelector('#nav-skip .nbg');
+  if(sb){const p=skipBadge();sb.textContent=p;sb.style.display=p?'':'none';}
+}
+</script>
+</body>
+</html>

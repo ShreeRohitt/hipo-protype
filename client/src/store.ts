@@ -1,0 +1,402 @@
+// ═══════════════════════════════════════════════════════════
+// HiPo Identification System — Zustand Global State (API Connected)
+// ═══════════════════════════════════════════════════════════
+
+import { create } from 'zustand';
+import { Employee, Rating, Override, AuditEntry, RoleName, CompetencyKey } from './types';
+import { calcScore } from './scoring';
+import { api } from './api';
+
+// ── Current user context ──
+
+export interface UserContext {
+  empId: string;
+  name: string;
+  email: string;
+  roles: RoleName[];
+  businessUnit: string;
+  sector: string;
+  mgrIds: string[];
+  isManager: boolean;
+  isSkip: boolean;
+  isBuHead: boolean;
+  isBuhr: boolean;
+  primaryRole: RoleName;
+  myEmps: Employee[];
+  skipEmps: Employee[];
+  buEmps: Employee[];
+  hrEmps: Employee[];
+}
+
+// ── Toast state ──
+
+interface Toast {
+  message: string;
+  type: 'info' | 'warn';
+  id: number;
+}
+
+// ── Store ──
+
+interface HiPoStore {
+  // Data
+  employees: Employee[];
+  currentUser: UserContext | null;
+  ratings: Record<string, Rating>;
+  mgrOverrides: Record<string, Override>;
+  skipOverrides: Record<string, Override>;
+  buOverrides: Record<string, Override>;
+  auditLog: AuditEntry[];
+  activePage: string;
+  isDataLoaded: boolean;
+
+  // UI state
+  toast: Toast | null;
+
+  // Actions
+  login: (userPayload: any) => void;
+  logout: () => void;
+  fetchInitialData: () => Promise<void>;
+  
+  setRating: (empId: string, key: CompetencyKey, value: number) => Promise<void>;
+  lockRating: (empId: string) => Promise<void>;
+  lockAll: () => Promise<void>;
+  
+  saveMgrOverride: (empId: string, decision: string, justification: string) => Promise<void>;
+  removeMgrOverride: (empId: string, id?: number) => Promise<void>;
+  
+  saveSkipDecision: (empId: string, decision: string, note: string) => Promise<void>;
+  removeSkipDecision: (empId: string, id?: number) => Promise<void>;
+  
+  saveBuOverride: (empId: string, decision: string, justification: string) => Promise<void>;
+  removeBuOverride: (empId: string, id?: number) => Promise<void>;
+  
+  setActivePage: (page: string) => void;
+  showToast: (message: string, type?: 'info' | 'warn') => void;
+  addAuditEntry: (action: string, targetEmpId: string, detail: string) => void;
+}
+
+let toastId = 0;
+
+export const useStore = create<HiPoStore>((set, get) => ({
+  employees: [],
+  currentUser: null,
+  ratings: {},
+  mgrOverrides: {},
+  skipOverrides: {},
+  buOverrides: {},
+  auditLog: [],
+  activePage: 'rating',
+  toast: null,
+  isDataLoaded: false,
+
+  login: (payload) => {
+    // Map JWT payload to UserContext structure
+    const rawRoles = payload.roles || '';
+    const roles = (typeof rawRoles === 'string' 
+      ? rawRoles.replace(/^{|}$/g, '').replace(/"/g, '').split(/[,|]/).map(r => r.trim()).filter(Boolean) 
+      : rawRoles) as RoleName[];
+      
+    const rawMgrIds = payload.managesManagerIds || payload.mgrIds || '';
+    const mgrIds = typeof rawMgrIds === 'string' 
+      ? rawMgrIds.replace(/^{|}$/g, '').replace(/"/g, '').split(',').map(id => id.trim()).filter(Boolean) 
+      : rawMgrIds;
+
+    const ctx: UserContext = {
+      empId: payload.empId,
+      name: payload.name,
+      email: payload.email,
+      roles,
+      businessUnit: payload.businessUnit || '',
+      sector: payload.sector || '',
+      mgrIds,
+      isManager: roles.some(r => /^manager$/i.test(r)),
+      isSkip: roles.some(r => /skip/i.test(r)),
+      isBuHead: roles.some(r => /bu.?head/i.test(r)),
+      isBuhr: roles.some(r => /^buhr$/i.test(r)),
+      primaryRole: roles[0],
+      myEmps: [],
+      skipEmps: [],
+      buEmps: [],
+      hrEmps: [],
+    };
+
+    const defaultPage = ctx.isManager ? 'rating' : ctx.isSkip ? 'skip' : ctx.isBuHead ? 'buhead' : 'dashboard';
+
+    set({ currentUser: ctx, activePage: defaultPage, isDataLoaded: false });
+    get().fetchInitialData();
+  },
+
+  logout: async () => {
+    try { await api.logout(); } catch { /* ignore */ }
+    localStorage.removeItem('hipo_token');
+    set({
+      currentUser: null,
+      employees: [],
+      ratings: {},
+      mgrOverrides: {},
+      skipOverrides: {},
+      buOverrides: {},
+      isDataLoaded: false
+    });
+  },
+
+  fetchInitialData: async () => {
+    try {
+      const { currentUser } = get();
+      if (!currentUser) return;
+
+      const [emps, apiRatings, apiOverrides, apiAudit] = await Promise.all([
+        api.getEmployees(),
+        api.getRatings(),
+        api.getOverrides(),
+        api.getAudit()
+      ]);
+
+      // Distribute employees based on user context
+      const myEmps = [];
+      const skipEmps = [];
+      const buEmps = [];
+      const hrEmps = [];
+
+      for (const e of emps) {
+        if (currentUser.isManager && e.managerEmpId === currentUser.empId) myEmps.push(e);
+        if (currentUser.isSkip && currentUser.mgrIds.includes(e.managerEmpId)) skipEmps.push(e);
+        if (currentUser.isBuHead) {
+          if (currentUser.mgrIds.length) {
+            if (currentUser.mgrIds.includes(e.managerEmpId)) buEmps.push(e);
+          } else {
+            if (e.businessUnit === currentUser.businessUnit || e.sector === currentUser.businessUnit) buEmps.push(e);
+          }
+        }
+        if (currentUser.isBuhr && (e.sector === currentUser.sector || e.businessUnit === currentUser.sector || e.businessUnit === currentUser.businessUnit)) {
+          hrEmps.push(e);
+        }
+      }
+
+      // Map ratings
+      const ratingsMap: Record<string, Rating> = {};
+      apiRatings.forEach((r: any) => {
+        ratingsMap[r.empId] = r;
+      });
+
+      // Map overrides
+      const mgrOv: Record<string, Override> = {};
+      const skipOv: Record<string, Override> = {};
+      const buOv: Record<string, Override> = {};
+      apiOverrides.forEach((ov: any) => {
+        if (ov.overrideType === 'manager') mgrOv[ov.empId] = ov;
+        if (ov.overrideType === 'skip_manager') skipOv[ov.empId] = ov;
+        if (ov.overrideType === 'bu_head') buOv[ov.empId] = ov;
+      });
+
+      set({
+        employees: emps,
+        currentUser: { ...currentUser, myEmps, skipEmps, buEmps, hrEmps },
+        ratings: ratingsMap,
+        mgrOverrides: mgrOv,
+        skipOverrides: skipOv,
+        buOverrides: buOv,
+        auditLog: apiAudit,
+        isDataLoaded: true
+      });
+    } catch (err: any) {
+      console.error('Failed to fetch initial data:', err);
+      get().showToast('Failed to load data from server.', 'warn');
+    }
+  },
+
+  setRating: async (empId, key, value) => {
+    const { ratings, currentUser } = get();
+    const existing = ratings[empId] || {
+      empId,
+      ratedByEmpId: currentUser?.empId || '',
+      act: null, adapt: null, align: null, anticipate: null,
+      score: null, locked: false, lockedAt: null, isEmergingTalent: false,
+    };
+    if (existing.locked) return;
+
+    const keyMap: Record<CompetencyKey, keyof Pick<Rating, 'act' | 'adapt' | 'align' | 'anticipate'>> = {
+      ACT: 'act', ADAPT: 'adapt', ALIGN: 'align', ANTICIPATE: 'anticipate',
+    };
+    const dbKey = keyMap[key];
+    
+    // Optimistic update
+    const updated = { ...existing, [dbKey]: value };
+    updated.score = calcScore(updated);
+    set({ ratings: { ...ratings, [empId]: updated } });
+
+    // API Call — send all existing competency values so the server can compute the score
+    try {
+      await api.saveRating({
+        empId,
+        act: updated.act ?? undefined,
+        adapt: updated.adapt ?? undefined,
+        align: updated.align ?? undefined,
+        anticipate: updated.anticipate ?? undefined,
+      });
+    } catch (err: any) {
+      get().showToast('Failed to save rating: ' + err.message, 'warn');
+      // Revert optimism if needed (complex, ignored for now)
+    }
+  },
+
+  lockRating: async (empId) => {
+    const { employees, ratings } = get();
+    const r = ratings[empId];
+    if (!r || r.act == null || r.adapt == null || r.align == null || r.anticipate == null) return;
+    
+    try {
+      const result = await api.lockRating(empId);
+      get().showToast(`Saved and Locked successfully`);
+      const updated = { ...r, locked: true, lockedAt: result.lockedAt, score: result.score };
+      set({ ratings: { ...ratings, [empId]: updated } });
+    } catch (err: any) {
+      get().showToast('Failed to lock rating: ' + err.message, 'warn');
+    }
+  },
+
+  lockAll: async () => {
+    const { ratings, currentUser } = get();
+    if (!currentUser) return;
+    const emps = currentUser.myEmps || [];
+
+    if (!emps.length) {
+      get().showToast('No employees available to lock.', 'warn');
+      return;
+    }
+
+    const incomplete = emps.filter(e => {
+      const r = ratings[e.empId];
+      return !r || r.act == null || r.adapt == null || r.align == null || r.anticipate == null;
+    });
+    if (incomplete.length > 0) {
+      get().showToast(`Rate all employees before locking. ${incomplete.length} employee(s) still incomplete.`, 'warn');
+      return;
+    }
+
+    const pendingLocks = emps.filter(e => !ratings[e.empId]?.locked);
+    if (pendingLocks.length === 0) {
+      get().showToast('All team ratings are already locked.');
+      return;
+    }
+
+    let successCount = 0;
+    const updated = { ...ratings };
+    
+    for (const e of pendingLocks) {
+      const r = updated[e.empId];
+      if (r && !r.locked && r.act != null && r.adapt != null && r.align != null && r.anticipate != null) {
+        try {
+          const res = await api.lockRating(e.empId);
+          updated[e.empId] = { ...r, locked: true, lockedAt: res.lockedAt, score: res.score };
+          successCount++;
+        } catch (err) {
+          console.error(`Failed to lock ${e.empId}`);
+        }
+      }
+    }
+    set({ ratings: updated });
+    get().showToast(`Successfully locked ${successCount} rating(s).`);
+  },
+
+  saveMgrOverride: async (empId, decision, justification) => {
+    const { mgrOverrides, currentUser } = get();
+    if (!currentUser || !justification) return;
+    
+    try {
+        const res = await api.saveOverride({ empId, overrideType: 'manager', decision, justification });
+        set({ mgrOverrides: { ...mgrOverrides, [empId]: res } });
+        get().showToast('Override saved to database.');
+    } catch(err: any) {
+        get().showToast('Failed to save override: ' + err.message, 'warn');
+    }
+  },
+
+  removeMgrOverride: async (empId, id) => {
+    if (id) await api.deleteOverride(id);
+    const { mgrOverrides } = get();
+    const updated = { ...mgrOverrides };
+    delete updated[empId];
+    set({ mgrOverrides: updated });
+    get().showToast('Override removed.');
+  },
+
+  saveSkipDecision: async (empId, decision, note) => {
+    const { skipOverrides, currentUser } = get();
+    if (!currentUser) return;
+    if (decision === 'Rejected' && !note) {
+      get().showToast('Justification mandatory when rejecting.', 'warn');
+      return;
+    }
+    
+    try {
+      const res = await api.saveOverride({ empId, overrideType: 'skip_manager', decision, justification: note });
+      set({ skipOverrides: { ...skipOverrides, [empId]: res } });
+      get().showToast('Decision saved to database.');
+    } catch(err: any) {
+        get().showToast('Failed to save decision: ' + err.message, 'warn');
+    }
+  },
+
+  removeSkipDecision: async (empId, id) => {
+    if (id) await api.deleteOverride(id);
+    const { skipOverrides } = get();
+    const updated = { ...skipOverrides };
+    delete updated[empId];
+    set({ skipOverrides: updated });
+  },
+
+  saveBuOverride: async (empId, decision, justification) => {
+    const { buOverrides, currentUser } = get();
+    if (!currentUser || !decision || !justification) return;
+    
+    try {
+      const res = await api.saveOverride({ empId, overrideType: 'bu_head', decision, justification });
+      set({ buOverrides: { ...buOverrides, [empId]: res } });
+      get().showToast('BU Head override saved.');
+    } catch(err: any) {
+      get().showToast('Failed to save override: ' + err.message, 'warn');
+    }
+  },
+
+  removeBuOverride: async (empId, id) => {
+    if (id) await api.deleteOverride(id);
+    const { buOverrides } = get();
+    const updated = { ...buOverrides };
+    delete updated[empId];
+    set({ buOverrides: updated });
+    get().showToast('Override removed.');
+  },
+
+  setActivePage: (page) => set({ activePage: page }),
+
+  showToast: (message, type = 'info') => {
+    const id = ++toastId;
+    set({ toast: { message, type, id } });
+    setTimeout(() => {
+      const { toast } = get();
+      if (toast?.id === id) set({ toast: null });
+    }, 3200);
+  },
+
+  addAuditEntry: (action, targetEmpId, detail) => {
+    // With backend API, auditing happens on the server during the POST requests.
+    // We optionally keep this internal array for local dashboard UI rendering if needed.
+    const { auditLog, currentUser, employees } = get();
+    if (!currentUser) return;
+    const emp = employees.find(e => e.empId === targetEmpId);
+    set({
+      auditLog: [...auditLog, {
+        action,
+        byEmpId: currentUser.empId,
+        byName: currentUser.name,
+        byRole: currentUser.roles[0],
+        targetEmpId: targetEmpId,
+        targetEmpName: emp?.name || targetEmpId,
+        detail,
+        createdAt: new Date().toLocaleString('en-IN'),
+      }],
+    });
+  },
+}));
