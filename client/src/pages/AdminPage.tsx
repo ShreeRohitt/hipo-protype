@@ -23,8 +23,8 @@ export default function AdminPage() {
 
   if (!currentUser || (!currentUser.isBuhr && !currentUser.isBuHead)) {
     return (
-      <div className="text-center py-12 text-[#8a8880]">
-        <div className="text-[36px] mb-[10px]">📋</div>
+      <div className="text-center py-12 text-[var(--text3)]">
+        <div className="text-[32px] font-semibold mb-[10px] text-[var(--text2)]">Admin</div>
         <p>This page is only available to BUHR and BU Head users.</p>
       </div>
     );
@@ -68,8 +68,8 @@ export default function AdminPage() {
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-1">Data Uploads</h2>
-      <p className="text-[13px] text-[#8a8880] mb-5">
+      <h2 className="text-[24px] font-semibold tracking-[-0.02em] mb-1 text-[var(--text)]">Data Uploads</h2>
+      <p className="text-[13px] text-[var(--text3)] mb-5">
         Signed-in admins can upload the employee master and access configuration from here.
       </p>
 
@@ -111,11 +111,11 @@ function UploadCard({
   onFileSelect: (file: File | undefined) => void;
 }) {
   return (
-    <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
-      <h3 className="text-[15px] font-semibold mb-1">{title}</h3>
-      <p className="text-[12px] text-[#5a5955] mb-4">{description}</p>
+    <div className="bg-white border border-[var(--border)] rounded-[20px] p-6 shadow-card">
+      <h3 className="text-[16px] font-semibold mb-1 text-[var(--text)]">{title}</h3>
+      <p className="text-[12px] text-[var(--text2)] mb-4">{description}</p>
 
-      <label className="inline-flex items-center justify-center px-4 py-[9px] rounded-lg text-[13px] font-medium bg-[#534AB7] text-white hover:bg-[#3C3489] transition-all cursor-pointer">
+      <label className="inline-flex items-center justify-center px-4 py-[10px] rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all cursor-pointer">
         {state.busy ? 'Uploading...' : buttonLabel}
         <input
           type="file"
@@ -130,19 +130,19 @@ function UploadCard({
       </label>
 
       {state.count !== null && (
-        <div className="mt-4 px-[14px] py-[10px] rounded-lg bg-[#E1F5EE] text-[#085041] text-[13px] border border-[rgba(15,110,86,0.2)]">
+        <div className="mt-4 px-[14px] py-[10px] rounded-[14px] bg-[var(--green-l)] text-[var(--teal-t)] text-[13px] border border-[rgba(15,118,110,0.18)]">
           Imported {state.count} record(s).
         </div>
       )}
 
       {state.error && (
-        <div className="mt-4 px-[14px] py-[10px] rounded-lg bg-[#FCEBEB] text-[#791F1F] text-[13px] border border-[rgba(163,45,45,0.2)]">
+        <div className="mt-4 px-[14px] py-[10px] rounded-[14px] bg-[var(--red-l)] text-[var(--red-t)] text-[13px] border border-[rgba(194,65,65,0.18)]">
           {state.error}
         </div>
       )}
 
       {state.logs.length > 0 && (
-        <div className="mt-4 bg-[#1a1a18] text-[#a8e6cf] text-[11px] font-mono p-3 rounded-lg max-h-[220px] overflow-y-auto">
+        <div className="mt-4 bg-[#0f172a] text-[#dbeafe] text-[11px] font-mono p-3 rounded-[14px] max-h-[220px] overflow-y-auto">
           {state.logs.map((line, index) => (
             <div key={`${title}-${index}`}>{line}</div>
           ))}

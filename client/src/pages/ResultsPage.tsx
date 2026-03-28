@@ -2,11 +2,11 @@
 
 import React from 'react';
 import { useStore } from '../store';
-import { calcScore, systemDecision, effectiveStatus, capitalize } from '../scoring';
+import { calcScore, systemDecision, capitalize } from '../scoring';
 import Badge, { getStatusVariant } from '../components/Badge';
 
 export default function ResultsPage() {
-  const { currentUser, ratings, mgrOverrides, skipOverrides, buOverrides } = useStore();
+  const { currentUser, ratings, workflowRecords } = useStore();
   if (!currentUser?.isManager) return null;
 
   const emps = currentUser.myEmps || [];
@@ -23,8 +23,8 @@ export default function ResultsPage() {
 
         const scored = list.filter(e => calcScore(ratings[e.empId]) !== null);
         const hipos = list.filter(e => {
-          const sys = systemDecision(e.empId, list, ratings);
-          return sys === 'HiPo' || sys === 'Tie';
+          const record = workflowRecords[e.empId];
+          return record?.managerDecision === 'HiPo';
         });
 
         const sorted = [...list].sort((a, b) => (calcScore(ratings[b.empId]) || 0) - (calcScore(ratings[a.empId]) || 0));
@@ -40,8 +40,9 @@ export default function ResultsPage() {
             {sorted.map(e => {
               const r = ratings[e.empId];
               const sc = calcScore(r);
-              const eff = effectiveStatus(e.empId, list, ratings, mgrOverrides, skipOverrides, buOverrides);
-              const ov = mgrOverrides[e.empId];
+              const record = workflowRecords[e.empId];
+              const eff = record?.finalStatus || systemDecision(e.empId, list, ratings);
+              const ov = record?.managerJustification ? { byName: currentUser.name } : null;
 
               const ringClass = sc !== null
                 ? (sc >= 3 ? 'border-[#0F6E56] bg-[#E1F5EE] text-[#085041]' :

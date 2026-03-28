@@ -28,13 +28,14 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
   const [ovJustification, setOvJustification] = useState('');
   const [hoveredPill, setHoveredPill] = useState<{ key: CompetencyKey; level: number } | null>(null);
 
-  const { ratings, mgrOverrides, setRating, saveMgrOverride, removeMgrOverride, showToast } = useStore();
+  const { ratings, mgrOverrides, workflowRecords, setRating, saveMgrOverride, removeMgrOverride, showToast } = useStore();
 
   const rating = ratings[employee.empId];
   const locked = !!rating?.locked;
   const score = calcScore(rating);
   const sys = systemDecision(employee.empId, pool, ratings);
   const ov = mgrOverrides[employee.empId];
+  const workflow = workflowRecords[employee.empId];
 
   useEffect(() => {
     if (ov) {
@@ -255,14 +256,23 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
               )}
 
               <label
-                className="cursor-pointer text-[13px] flex items-center gap-[6px]"
-                onClick={() => setOvOpen(!ovOpen)}
+                className={`text-[13px] flex items-center gap-[6px] ${workflow && !workflow.teamLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                onClick={() => {
+                  if (workflow && !workflow.teamLocked) return;
+                  setOvOpen(!ovOpen);
+                }}
               >
-                <input type="checkbox" checked={!!ov || ovOpen} readOnly className="accent-[#BA7517]" />
+                <input
+                  type="checkbox"
+                  checked={!!ov || ovOpen}
+                  readOnly
+                  disabled={!!workflow && !workflow.teamLocked}
+                  className="accent-[#BA7517]"
+                />
                 Override recommendation
               </label>
 
-              {(ovOpen || ov) && (
+              {(ovOpen || ov) && (!workflow || workflow.teamLocked) && (
                 <div className="mt-[7px]">
                   <select
                     value={ovDecision}

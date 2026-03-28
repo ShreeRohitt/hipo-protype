@@ -57,7 +57,7 @@ export default function App() {
   }
 
   if (!isDataLoaded) {
-    return <div className="h-screen bg-[#f8f7f4] grid place-items-center text-[#8a8880]">Loading data from server...</div>;
+    return <div className="h-screen bg-[var(--bg)] grid place-items-center text-[var(--text3)]">Loading data from server...</div>;
   }
 
   const PageComponent = PAGE_MAP[activePage] || RatingPage;
@@ -67,37 +67,37 @@ export default function App() {
   const initials = currentUser.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
 
   const roleBadgeColors: Record<string, { bg: string; text: string }> = {
-    Manager: { bg: '#EEEDFE', text: '#3C3489' },
-    Skip_Manager: { bg: '#E1F5EE', text: '#085041' },
-    'Skip Manager': { bg: '#E1F5EE', text: '#085041' },
-    BU_Head: { bg: '#FAECE7', text: '#712B13' },
-    'BU Head': { bg: '#FAECE7', text: '#712B13' },
-    BUHR: { bg: '#FAEEDA', text: '#854F0B' },
+    Manager: { bg: '#e8f0ff', text: '#1d4ed8' },
+    Skip_Manager: { bg: '#dff7f3', text: '#115e59' },
+    'Skip Manager': { bg: '#dff7f3', text: '#115e59' },
+    BU_Head: { bg: '#fceee8', text: '#8c3d20' },
+    'BU Head': { bg: '#fceee8', text: '#8c3d20' },
+    BUHR: { bg: '#fff3dd', text: '#8c6114' },
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
+    <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       {/* Topbar */}
-      <div className="h-[50px] bg-white border-b border-[#e2e0d8] flex items-center px-[18px] gap-3 flex-shrink-0">
+      <div className="h-[58px] bg-white/95 border-b border-[var(--border)] flex items-center px-6 gap-4 flex-shrink-0 backdrop-blur-sm">
         {/* Logo */}
-        <div className="text-[14px] font-bold flex items-center gap-2">
-          <div className="w-[22px] h-[22px] bg-[#534AB7] rounded-[5px] grid place-items-center text-white text-[10px] font-bold">
+        <div className="text-[15px] font-semibold tracking-[-0.01em] flex items-center gap-3">
+          <div className="w-8 h-8 bg-[#2563eb] rounded-[10px] grid place-items-center text-white text-[11px] font-bold shadow-[0_10px_20px_rgba(37,99,235,0.18)]">
             Hi
           </div>
           HiPo Identification System
         </div>
 
         {/* Separator */}
-        <div className="w-px h-[22px] bg-[#e2e0d8]" />
+        <div className="w-px h-6 bg-[var(--border)]" />
 
         {/* Role pills */}
         <div className="flex gap-1">
           {currentUser.roles.map(role => {
-            const c = roleBadgeColors[role] || { bg: '#e2e0d8', text: '#5a5955' };
+            const c = roleBadgeColors[role] || { bg: '#eef4fb', text: '#45617f' };
             return (
               <span
                 key={role}
-                className="px-[7px] py-[2px] rounded-[10px] text-[10px] font-semibold"
+                className="px-[8px] py-[3px] rounded-full text-[10px] font-semibold tracking-[0.02em]"
                 style={{ background: c.bg, color: c.text }}
               >
                 {role.replace('_', ' ')}
@@ -115,13 +115,13 @@ export default function App() {
             {initials}
           </div>
           <div className="text-[12px]">
-            <div className="font-medium">{capitalize(currentUser.name)}</div>
-            <div className="text-[#8a8880] text-[11px]">{currentUser.email || currentUser.businessUnit || ''}</div>
+            <div className="font-medium text-[var(--text)]">{capitalize(currentUser.name)}</div>
+            <div className="text-[var(--text3)] text-[11px]">{currentUser.email || currentUser.businessUnit || ''}</div>
           </div>
-          <div className="w-px h-[22px] bg-[#e2e0d8]" />
+          <div className="w-px h-[22px] bg-[var(--border)]" />
           <button
             onClick={logout}
-            className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#534AB7] hover:text-[#534AB7] transition-all cursor-pointer"
+            className="inline-flex items-center gap-[6px] px-3 py-[7px] rounded-[10px] text-[12px] font-medium bg-[var(--surface2)] text-[var(--text2)] border border-[var(--border)] hover:border-[#2563eb] hover:text-[#2563eb] hover:bg-white transition-all cursor-pointer"
           >
             Sign out
           </button>
@@ -131,7 +131,7 @@ export default function App() {
       {/* Shell: Sidebar + Main */}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-6 md:p-8">
           <PageComponent />
         </main>
       </div>
@@ -139,9 +139,9 @@ export default function App() {
       {/* Toast */}
       {toast && (
         <div
-          className="fixed bottom-5 right-5 text-white px-[18px] py-[10px] rounded-lg text-[13px] z-[9999] max-w-[320px] shadow-lg"
+          className="fixed bottom-5 right-5 text-white px-[18px] py-[10px] rounded-xl text-[13px] z-[9999] max-w-[320px] shadow-lg"
           style={{
-            background: toast.type === 'warn' ? 'var(--amber-t)' : 'var(--text)',
+            background: toast.type === 'warn' ? 'var(--amber-t)' : 'var(--blue-t)',
             animation: 'toastIn 0.3s ease-out',
           }}
         >

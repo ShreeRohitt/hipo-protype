@@ -1,62 +1,61 @@
-// CentralSheet — Full employee table with filters and CSV export
-
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { api } from '../api';
 import { useStore } from '../store';
-import { calcScore, systemDecision, effectiveStatus, capitalize } from '../scoring';
-import Badge, { getStatusVariant } from '../components/Badge';
+import { capitalize } from '../scoring';
+import Badge from '../components/Badge';
+
+function finalVariant(status: string) {
+  if (status.startsWith('HiPo')) return 'hipo';
+  if (status === 'Watch') return 'watch';
+  if (status === 'Tie') return 'tie';
+  if (status === 'Pending') return 'pending';
+  return 'not-hipo';
+}
 
 export default function CentralSheet() {
-  const { currentUser, employees, ratings, mgrOverrides, skipOverrides, buOverrides } = useStore();
+  const { currentUser, workflowRecords } = useStore();
   const [filterMgr, setFilterMgr] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [filterGroup, setFilterGroup] = useState('');
+  const [filterStage, setFilterStage] = useState('');
 
   if (!currentUser) return null;
 
-  const scope = currentUser.isBuHead
-    ? (currentUser.buEmps || [])
+  const visibleIds = currentUser.isBuHead
+    ? (currentUser.buEmps || []).map(e => e.empId)
     : currentUser.isSkip
-      ? (currentUser.skipEmps || [])
+      ? (currentUser.skipEmps || []).map(e => e.empId)
       : currentUser.isBuhr
-        ? (currentUser.hrEmps || [])
-        : (currentUser.myEmps || []);
+        ? (currentUser.hrEmps || []).map(e => e.empId)
+        : (currentUser.myEmps || []).map(e => e.empId);
 
-  const managers = [...new Set(scope.map(e => e.managerName))];
+  const scope = visibleIds
+    .map(id => workflowRecords[id])
+    .filter(Boolean);
+
+  const managers = [...new Set(scope.map(record => record.managerName))];
 
   const filtered = useMemo(() => {
-    return scope.filter(e => {
-      if (filterMgr && e.managerName !== filterMgr) return false;
-      if (filterGroup && e.tenureGroup !== filterGroup) return false;
-      if (filterStatus) {
-        const eff = effectiveStatus(e.empId, scope, ratings, mgrOverrides, skipOverrides, buOverrides);
-        if (!eff.startsWith(filterStatus)) return false;
-      }
+    return scope.filter(record => {
+      if (filterMgr && record.managerName !== filterMgr) return false;
+      if (filterStatus && record.finalStatus !== filterStatus) return false;
+      if (filterStage && record.nextStage !== filterStage) return false;
       return true;
     });
-  }, [scope, filterMgr, filterStatus, filterGroup, ratings, mgrOverrides, skipOverrides, buOverrides]);
+  }, [scope, filterMgr, filterStatus, filterStage]);
 
-  const exportCSV = () => {
-    const rows = [['Emp ID', 'Name', 'Designation', 'Manager', 'Tenure', 'Group', 'ACT', 'ADAPT', 'ALIGN', 'ANT', 'Score', 'System', 'Mgr Override', 'Skip', 'BU Head', 'Final', 'Justification']];
-    scope.forEach(e => {
-      const r = ratings[e.empId];
-      const sc = calcScore(r);
-      const sys = systemDecision(e.empId, scope, ratings);
-      const eff = effectiveStatus(e.empId, scope, ratings, mgrOverrides, skipOverrides, buOverrides);
-      const ov = mgrOverrides[e.empId];
-      const sk = skipOverrides[e.empId];
-      const bov = buOverrides[e.empId];
-      rows.push([
-        e.empId, e.name, e.designation, e.managerName, String(e.tenure), e.tenureGroup,
-        String(r?.act || ''), String(r?.adapt || ''), String(r?.align || ''), String(r?.anticipate || ''),
-        sc ? sc.toFixed(2) : '', sys, ov ? ov.decision : '', sk ? sk.decision : '', bov ? bov.decision : '', eff,
-        ov?.justification || sk?.justification || bov?.justification || '',
-      ]);
-    });
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const a = document.createElement('a');
-    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-    a.download = `hipo_export_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`;
-    a.click();
+  const exportCsv = async () => {
+    try {
+      const csv = await api.downloadWorkflowExport();
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hipo_workflow_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      console.error(err);
+    }
   };
 
   return (
@@ -64,80 +63,68 @@ export default function CentralSheet() {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-[20px] font-bold">Central Sheet</h2>
-          <p className="text-[13px] text-[#8a8880] mt-[2px]">Employee-wise status — scoped to your access</p>
+          <p className="text-[13px] text-[#8a8880] mt-[2px]">Workflow truth across manager, skip manager, BU Head, and final status</p>
         </div>
         <button
-          onClick={exportCSV}
+          onClick={exportCsv}
           className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#534AB7] hover:text-[#534AB7] transition-all cursor-pointer"
         >
-          ↓ Export CSV
+          Export CSV
         </button>
       </div>
 
       <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
-        {/* Filters */}
         <div className="flex gap-[10px] flex-wrap mb-3">
           <select value={filterMgr} onChange={e => setFilterMgr(e.target.value)} className="w-[190px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
             <option value="">All Managers</option>
-            {managers.map(m => <option key={m} value={m}>{capitalize(m)}</option>)}
+            {managers.map(manager => <option key={manager} value={manager}>{capitalize(manager)}</option>)}
           </select>
-          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="w-[150px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
-            <option value="">All Statuses</option>
-            <option>HiPo</option>
-            <option>Watch</option>
-            <option>Developing</option>
-            <option>Tie</option>
-            <option value="Pending">Not Rated</option>
+          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="w-[170px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
+            <option value="">All Final Statuses</option>
+            {['HiPo', 'HiPo (Manager)', 'HiPo (Skip Mgr)', 'HiPo (BU Head)', 'Watch', 'Developing', 'Tie', 'Pending', 'Not HiPo', 'Not HiPo (Manager)', 'Not HiPo (Skip Mgr)', 'Not HiPo (BU Head)'].map(status => (
+              <option key={status} value={status}>{status}</option>
+            ))}
           </select>
-          <select value={filterGroup} onChange={e => setFilterGroup(e.target.value)} className="w-[140px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
-            <option value="">All Groups</option>
-            <option value="0-3 years">0–3 Years</option>
-            <option value="3+ years">3+ Years</option>
+          <select value={filterStage} onChange={e => setFilterStage(e.target.value)} className="w-[180px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
+            <option value="">All Workflow Stages</option>
+            {['Manager Rating', 'Manager Decision', 'Skip Review', 'BU Head Review', 'Final'].map(stage => (
+              <option key={stage} value={stage}>{stage}</option>
+            ))}
           </select>
         </div>
 
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                {['Emp ID', 'Name', 'Manager', 'Tenure', 'Group', 'ACT', 'ADAPT', 'ALIGN', 'ANT', 'Score', 'System', 'Mgr Override', 'Skip', 'BU Head', 'Final'].map(th => (
+                {['Emp ID', 'Name', 'Manager', 'Score', 'System', 'Manager', 'Skip', 'BU Head', 'Final', 'Next Stage'].map(th => (
                   <th key={th} className="text-left text-[11px] font-semibold text-[#8a8880] uppercase tracking-wider px-[10px] py-2 border-b-2 border-[#e2e0d8] whitespace-nowrap">{th}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map(e => {
-                const r = ratings[e.empId];
-                const sc = calcScore(r);
-                const sys = systemDecision(e.empId, scope, ratings);
-                const eff = effectiveStatus(e.empId, scope, ratings, mgrOverrides, skipOverrides, buOverrides);
-                const ov = mgrOverrides[e.empId];
-                const sk = skipOverrides[e.empId];
-                const bov = buOverrides[e.empId];
-
-                return (
-                  <tr key={e.empId} className="hover:bg-[#f8f7f4]">
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[11px] text-[#8a8880]">{e.empId}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px] font-semibold">{capitalize(e.name)}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px]">{capitalize(e.managerName).split(' ')[0]}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{e.tenure}y</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-                      <Badge variant="manager" className="text-[10px]">{e.tenureGroup}</Badge>
-                    </td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{r?.act || '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{r?.adapt || '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{r?.align || '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{r?.anticipate || '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center font-semibold text-[13px]">{sc !== null ? sc.toFixed(2) : '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={getStatusVariant(sys)}>{sys}</Badge></td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">{ov ? <Badge variant="override">{ov.decision}</Badge> : '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">{sk ? <Badge variant={sk.decision === 'Confirmed' ? 'confirmed' : 'rejected'}>{sk.decision}</Badge> : '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">{bov ? <Badge variant="confirmed">{bov.decision}</Badge> : '—'}</td>
-                    <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={getStatusVariant(eff)}>{eff}</Badge></td>
-                  </tr>
-                );
-              })}
+              {filtered.map(record => (
+                <tr key={record.empId} className="hover:bg-[#f8f7f4]">
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[11px] text-[#8a8880]">{record.empId}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px] font-semibold">{capitalize(record.name)}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px]">{capitalize(record.managerName)}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{record.score !== null ? record.score.toFixed(2) : '—'}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.systemDecision)}>{record.systemDecision}</Badge></td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
+                    <Badge variant={record.managerDecision === 'HiPo' ? 'override' : record.managerDecision === 'Tie' ? 'tie' : record.managerDecision === 'Pending' ? 'pending' : 'not-hipo'}>
+                      {record.managerDecision}
+                    </Badge>
+                  </td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
+                    {record.skipDecision ? <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge> : '—'}
+                  </td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
+                    {record.buHeadDecision ? <Badge variant={record.buHeadDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.buHeadDecision}</Badge> : '—'}
+                  </td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.finalStatus)}>{record.finalStatus}</Badge></td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px] text-[#5a5955]">{record.nextStage}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

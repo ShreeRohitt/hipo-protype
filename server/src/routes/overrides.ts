@@ -5,6 +5,7 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth, getScopedEmpIds } from '../middleware/auth.js';
 import { query } from '../db/connection.js';
+import { getWorkflowRecordForEmployee } from '../lib/workflow.js';
 
 const router = Router();
 
@@ -55,8 +56,8 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
     const { empId, overrideType, decision, justification } = req.body;
 
-    if (!empId || !overrideType || !decision || !justification) {
-      res.status(400).json({ error: 'empId, overrideType, decision, and justification are all required' });
+    if (!empId || !overrideType || !decision) {
+      res.status(400).json({ error: 'empId, overrideType, and decision are required' });
       return;
     }
 
@@ -73,11 +74,55 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    // Verify employee is in scope
-    const scopedIds = await getScopedEmpIds(req.user);
-    if (!scopedIds.includes(empId)) {
+    const workflowRecord = await getWorkflowRecordForEmployee(req.user, empId, getScopedEmpIds);
+    if (!workflowRecord) {
       res.status(403).json({ error: 'Employee not in your scope' });
       return;
+    }
+
+    const existingSkip = await query('SELECT id FROM overrides WHERE emp_id = $1 AND override_type = $2', [empId, 'skip_manager']);
+    const existingBuHead = await query('SELECT id FROM overrides WHERE emp_id = $1 AND override_type = $2', [empId, 'bu_head']);
+
+    if (overrideType === 'manager') {
+      if (!workflowRecord.teamLocked) {
+        res.status(400).json({ error: 'Manager decisions are allowed only after the full team is locked' });
+        return;
+      }
+      if (existingSkip.rows.length > 0 || existingBuHead.rows.length > 0) {
+        res.status(400).json({ error: 'Manager decisions cannot change after downstream review has started' });
+        return;
+      }
+    }
+
+    if (overrideType === 'skip_manager') {
+      if (!workflowRecord.teamDecisionReady) {
+        res.status(400).json({ error: 'Skip review opens only after the manager team is fully locked and all ties are resolved' });
+        return;
+      }
+      if (existingBuHead.rows.length > 0) {
+        res.status(400).json({ error: 'Skip manager decisions cannot change after BU Head review has started' });
+        return;
+      }
+    }
+
+    if (overrideType === 'bu_head') {
+      if (!workflowRecord.skipReviewComplete) {
+        res.status(400).json({ error: 'BU Head review opens only after skip review is complete for the full manager team' });
+        return;
+      }
+    }
+
+    const normalizedJustification = String(justification ?? '').trim();
+    if (overrideType !== 'skip_manager' && !normalizedJustification) {
+      res.status(400).json({ error: 'Justification is required for this action' });
+      return;
+    }
+    if (overrideType === 'skip_manager') {
+      const sameAsManager = workflowRecord.managerDecision === decision;
+      if (!sameAsManager && !normalizedJustification) {
+        res.status(400).json({ error: 'Justification is required when skip manager changes the manager decision' });
+        return;
+      }
     }
 
     // Upsert override (one per emp_id + override_type)
@@ -91,7 +136,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
          by_name = $4,
          created_at = NOW()
        RETURNING *`,
-      [empId, overrideType, req.user.empId, req.user.name, decision, justification]
+      [empId, overrideType, req.user.empId, req.user.name, decision, normalizedJustification]
     );
 
     const r = result.rows[0];
@@ -106,7 +151,7 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         req.user.name,
         req.user.roles[0],
         empId,
-        `${decision} — "${justification}"`,
+        normalizedJustification ? `${decision} — "${normalizedJustification}"` : `${decision} — no justification provided`,
       ]
     );
 
@@ -144,9 +189,25 @@ router.delete('/:id', requireAuth, async (req: Request, res: Response) => {
 
     const ov = existing.rows[0];
 
+    const workflowRecord = await getWorkflowRecordForEmployee(req.user, ov.emp_id, getScopedEmpIds);
+    if (!workflowRecord) {
+      res.status(403).json({ error: 'Employee not in your scope' });
+      return;
+    }
+
     // Only creator or higher role can delete
     if (ov.by_emp_id !== req.user.empId && !req.user.roles.includes('BU_Head')) {
       res.status(403).json({ error: 'Not authorised to remove this override' });
+      return;
+    }
+
+    if (ov.override_type === 'manager' && (workflowRecord.skipOverrideId || workflowRecord.buHeadOverrideId)) {
+      res.status(400).json({ error: 'Manager decisions cannot be removed after downstream review has started' });
+      return;
+    }
+
+    if (ov.override_type === 'skip_manager' && workflowRecord.buHeadOverrideId) {
+      res.status(400).json({ error: 'Skip manager decisions cannot be removed after BU Head review has started' });
       return;
     }
 

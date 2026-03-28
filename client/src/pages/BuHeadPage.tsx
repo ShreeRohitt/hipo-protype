@@ -1,58 +1,59 @@
-// BuHeadPage — BU Head override table
-
 import React, { useEffect, useState } from 'react';
 import { useStore } from '../store';
-import { calcScore, systemDecision, effectiveStatus, capitalize } from '../scoring';
-import Badge, { getStatusVariant } from '../components/Badge';
+import { capitalize } from '../scoring';
+import Badge from '../components/Badge';
 
 export default function BuHeadPage() {
-  const { currentUser, ratings, mgrOverrides, skipOverrides, buOverrides, saveBuOverride, removeBuOverride } = useStore();
+  const { currentUser, workflowRecords } = useStore();
   if (!currentUser?.isBuHead) return null;
 
-  const scope = currentUser.buEmps || [];
+  const scope = Object.values(workflowRecords).filter(record =>
+    (currentUser.buEmps || []).some(employee => employee.empId === record.empId)
+  );
+  const shortlisted = scope;
 
-  // Group by manager
-  const byMgr: Record<string, typeof scope> = {};
-  scope.forEach(e => {
-    if (!byMgr[e.managerName]) byMgr[e.managerName] = [];
-    byMgr[e.managerName].push(e);
+  const byMgr: Record<string, typeof shortlisted> = {};
+  shortlisted.forEach(record => {
+    if (!byMgr[record.managerName]) byMgr[record.managerName] = [];
+    byMgr[record.managerName].push(record);
   });
 
-  const rated = scope.filter(e => ratings[e.empId]?.locked);
-  const hipos = scope.filter(e => effectiveStatus(e.empId, scope, ratings, mgrOverrides, skipOverrides, buOverrides).startsWith('HiPo'));
+  const readyForBu = shortlisted.filter(record => record.skipReviewComplete);
+  const finalised = shortlisted.filter(record => record.buHeadDecision);
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-[6px]">BU Head — Override & Finalise</h2>
-      <p className="text-[13px] text-[#8a8880] mb-4">Full BU view. Override any decision with mandatory justification.</p>
+      <h2 className="text-[20px] font-bold mb-[6px]">BU Head - Final Review</h2>
+      <p className="text-[13px] text-[#8a8880] mb-4">
+        Review only the final manager shortlist after skip review is complete. BU Head becomes the last business approver before BUHR export.
+      </p>
 
-      {/* Stats */}
       <div className="grid grid-cols-4 gap-[14px] mb-[18px]">
-        <StatCard value={`${rated.length}/${scope.length}`} label="Rated" color="var(--purple)" pct={scope.length ? rated.length / scope.length * 100 : 0} />
-        <StatCard value={`${hipos.length}`} label="HiPos" color="var(--teal)" />
-        <StatCard value={`${Object.keys(mgrOverrides).filter(id => scope.find(e => e.empId === id)).length}`} label="Mgr Overrides" color="var(--amber)" />
-        <StatCard value={`${Object.keys(buOverrides).filter(id => scope.find(e => e.empId === id)).length}`} label="Your Overrides" color="var(--coral)" />
+        <StatCard value={`${scope.length}`} label="Employees in Scope" color="var(--purple)" />
+        <StatCard value={`${shortlisted.filter(record => record.managerDecision === 'HiPo').length}`} label="Manager HiPos" color="var(--teal)" />
+        <StatCard value={`${readyForBu.length}`} label="Ready for BU Head" color="var(--amber)" />
+        <StatCard value={`${finalised.length}`} label="BU Head Decisions" color="var(--coral)" />
       </div>
 
-      {Object.entries(byMgr).map(([mn, emps]) => (
-        <div key={mn} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
+      {Object.entries(byMgr).map(([managerName, records]) => (
+        <div key={managerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
           <div className="flex items-center justify-between mb-[14px]">
-            <div className="text-[15px] font-semibold">{capitalize(mn)}</div>
-            <Badge variant="manager">{emps.length} employees</Badge>
+            <div className="text-[15px] font-semibold">{capitalize(managerName)}</div>
+            <Badge variant="manager">{records.length} shortlisted</Badge>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  {['Employee', 'Tenure', 'Score', 'System', 'Mgr Override', 'Skip', 'Final', 'BU Head Override'].map(th => (
+                  {['Employee', 'Score', 'System', 'Manager', 'Skip', 'Final', 'BU Head Decision'].map(th => (
                     <th key={th} className="text-left text-[11px] font-semibold text-[#8a8880] uppercase tracking-wider px-[10px] py-2 border-b-2 border-[#e2e0d8] whitespace-nowrap">{th}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {emps.sort((a, b) => (calcScore(ratings[b.empId]) || 0) - (calcScore(ratings[a.empId]) || 0)).map(e => (
-                  <BuRow key={e.empId} employee={e} scope={scope} />
+                {records.sort((a, b) => (b.score || 0) - (a.score || 0)).map(record => (
+                  <BuRow key={record.empId} empId={record.empId} />
                 ))}
               </tbody>
             </table>
@@ -60,128 +61,134 @@ export default function BuHeadPage() {
         </div>
       ))}
 
-      {scope.length === 0 && (
+      {shortlisted.length === 0 && (
         <div className="text-center py-12 text-[#8a8880]">
-          <div className="text-[36px] mb-[10px]">📋</div>
-          <p>No employees in BU scope.</p>
+          <div className="text-[36px] mb-[10px]">Pending</div>
+          <p>No manager shortlist is available in your BU scope.</p>
         </div>
       )}
     </div>
   );
 }
 
-function BuRow({ employee, scope }: { employee: any; scope: any[] }) {
-  const { ratings, mgrOverrides, skipOverrides, buOverrides, saveBuOverride, removeBuOverride, showToast } = useStore();
-  const [decision, setDecision] = useState('');
+function BuRow({ empId }: { empId: string }) {
+  const { workflowRecords, saveBuOverride, removeBuOverride, showToast } = useStore();
+  const record = workflowRecords[empId];
+  const [decision, setDecision] = useState<'HiPo' | 'Not HiPo' | ''>('');
   const [justification, setJustification] = useState('');
 
-  const sc = calcScore(ratings[employee.empId]);
-  const sys = systemDecision(employee.empId, scope, ratings);
-  const ov = mgrOverrides[employee.empId];
-  const sk = skipOverrides[employee.empId];
-  const bov = buOverrides[employee.empId];
-  const eff = effectiveStatus(employee.empId, scope, ratings, mgrOverrides, skipOverrides, buOverrides);
-
   useEffect(() => {
-    if (bov) {
-      setDecision(bov.decision);
-      setJustification(bov.justification);
+    if (!record) return;
+    if (record.buHeadDecision) {
+      setDecision(record.buHeadDecision);
+      setJustification(record.buHeadJustification);
       return;
     }
-
     setDecision('');
     setJustification('');
-  }, [bov]);
+  }, [record]);
+
+  if (!record) return null;
+
+  const canAct = record.skipReviewComplete;
 
   const handleSave = () => {
-    if (!decision) { showToast('Select a decision.', 'warn'); return; }
-    if (!justification) { showToast('Justification is mandatory.', 'warn'); return; }
-    saveBuOverride(employee.empId, decision, justification);
+    if (!decision) {
+      showToast('Select a decision.', 'warn');
+      return;
+    }
+    if (!justification.trim()) {
+      showToast('Justification is mandatory.', 'warn');
+      return;
+    }
+    saveBuOverride(record.empId, decision, justification.trim());
   };
 
   return (
     <tr className="hover:bg-[#f8f7f4]">
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px]">
-        <strong>{capitalize(employee.name)}</strong>
-        <div className="text-[10px] text-[#8a8880]">{employee.empId}</div>
-      </td>
-      <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px]">
-        {employee.tenure}y <span className="text-[10px] text-[#8a8880]">{employee.tenureGroup}</span>
+        <strong>{capitalize(record.name)}</strong>
+        <div className="text-[10px] text-[#8a8880]">{record.empId}</div>
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px] font-semibold">
-        {sc !== null ? sc.toFixed(2) : '—'}
+        {record.score !== null ? record.score.toFixed(2) : '—'}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant={getStatusVariant(sys)}>{sys}</Badge>
+        <Badge variant={record.systemDecision === 'HiPo' ? 'hipo' : record.systemDecision === 'Tie' ? 'tie' : record.systemDecision === 'Watch' ? 'watch' : record.systemDecision === 'Pending' ? 'pending' : 'developing'}>
+          {record.systemDecision}
+        </Badge>
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        {ov ? (
-          <>
-            <Badge variant="override">{ov.decision}</Badge>
-            <div className="text-[10px] text-[#8a8880]">"{(ov.justification || '').substring(0, 35)}…"</div>
-          </>
-        ) : '—'}
+        <Badge variant="override">{record.managerDecision}</Badge>
+        {record.managerJustification && (
+          <div className="text-[10px] text-[#8a8880]">"{record.managerJustification.substring(0, 40)}..."</div>
+        )}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        {sk ? <Badge variant={sk.decision === 'Confirmed' ? 'confirmed' : 'rejected'}>{sk.decision}</Badge> : '—'}
-      </td>
-      <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant={getStatusVariant(eff)}>{eff}</Badge>
-      </td>
-      <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        {sys === 'Pending' ? (
-          <span className="text-[11px] text-[#8a8880]">Not rated</span>
+        {record.skipDecision ? (
+          <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge>
         ) : (
-          <div className="min-w-[210px]">
-            {bov && <div className="text-[11px] text-[#085041] mb-[3px]">✓ {bov.decision}</div>}
-            <select
-              value={decision}
-              onChange={e => setDecision(e.target.value)}
-              className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] mb-[3px]"
-            >
-              <option value="">— No override —</option>
-              <option value="HiPo">Mark as HiPo</option>
-              <option value="Not HiPo">Remove from HiPo</option>
-            </select>
-            <textarea
-              value={justification}
-              onChange={e => setJustification(e.target.value)}
-              placeholder="Mandatory justification…"
-              className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] min-h-[40px] resize-y"
-            />
-            <div className="flex gap-1 mt-[3px]">
-              <button
-                onClick={handleSave}
-                className="px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-[#0F6E56] text-white hover:bg-[#085041] transition-all border-none cursor-pointer"
-              >
-                Save
-              </button>
-              {bov && (
-                <button
-                  onClick={() => removeBuOverride(employee.empId, bov.id)}
-                  className="px-3 py-[5px] bg-[#FCEBEB] text-[#791F1F] border border-[rgba(163,45,45,0.2)] rounded-[6px] text-[12px] cursor-pointer hover:bg-[#A32D2D] hover:text-white transition-all"
-                >
-                  Remove
-                </button>
-              )}
-            </div>
+          <Badge variant="pending">Pending</Badge>
+        )}
+      </td>
+      <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
+        <Badge variant={record.finalStatus.startsWith('HiPo') ? 'hipo' : record.finalStatus === 'Watch' ? 'watch' : record.finalStatus === 'Pending' ? 'pending' : record.finalStatus === 'Tie' ? 'tie' : 'not-hipo'}>
+          {record.finalStatus}
+        </Badge>
+      </td>
+      <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
+        {!canAct && (
+          <div className="text-[11px] text-[#8a8880] mb-[4px]">
+            Awaiting skip completion
           </div>
         )}
+        <div className="min-w-[210px]">
+          <select
+            value={decision}
+            onChange={e => setDecision(e.target.value as 'HiPo' | 'Not HiPo' | '')}
+            disabled={!canAct}
+            className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] mb-[3px]"
+          >
+            <option value="">- No override -</option>
+            <option value="HiPo">Mark as HiPo</option>
+            <option value="Not HiPo">Remove from HiPo</option>
+          </select>
+          <textarea
+            value={justification}
+            onChange={e => setJustification(e.target.value)}
+            disabled={!canAct}
+            placeholder="Mandatory justification..."
+            className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] min-h-[40px] resize-y"
+          />
+          <div className="flex gap-1 mt-[3px]">
+            <button
+              onClick={handleSave}
+              disabled={!canAct}
+              className="px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-[#0F6E56] text-white hover:bg-[#085041] transition-all border-none cursor-pointer disabled:opacity-50"
+            >
+              Save
+            </button>
+            {record.buHeadDecision && (
+              <button
+                onClick={() => removeBuOverride(record.empId, record.buHeadOverrideId || undefined)}
+                disabled={!canAct}
+                className="px-3 py-[5px] bg-[#FCEBEB] text-[#791F1F] border border-[rgba(163,45,45,0.2)] rounded-[6px] text-[12px] cursor-pointer hover:bg-[#A32D2D] hover:text-white transition-all disabled:opacity-50"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
       </td>
     </tr>
   );
 }
 
-function StatCard({ value, label, color, pct }: { value: string; label: string; color: string; pct?: number }) {
+function StatCard({ value, label, color }: { value: string; label: string; color: string }) {
   return (
     <div className="bg-white border border-[#e2e0d8] rounded-r p-4">
       <div className="text-[26px] font-bold leading-none" style={{ color }}>{value}</div>
       <div className="text-[11px] text-[#8a8880] mt-1">{label}</div>
-      {pct !== undefined && (
-        <div className="h-[6px] bg-[#e2e0d8] rounded-[3px] overflow-hidden mt-2">
-          <div className="h-full rounded-[3px] transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
-        </div>
-      )}
     </div>
   );
 }

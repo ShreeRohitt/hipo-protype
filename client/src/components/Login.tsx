@@ -65,112 +65,115 @@ export default function Login() {
   };
 
   const alertClasses: Record<string, string> = {
-    err: 'bg-[#FCEBEB] text-[#791F1F] border border-[rgba(163,45,45,0.2)]',
-    info: 'bg-[#EEEDFE] text-[#3C3489] border border-[rgba(83,74,183,0.15)]',
+    err: 'bg-[var(--red-l)] text-[var(--red-t)] border border-[rgba(194,65,65,0.18)]',
+    info: 'bg-[var(--blue-l)] text-[var(--blue-t)] border border-[rgba(37,99,235,0.14)]',
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen p-6">
-      <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-9 max-w-[460px] w-full shadow-modal">
-        <div className="flex items-center gap-[10px] mb-6">
-          <div className="w-8 h-8 bg-[#534AB7] rounded-lg grid place-items-center text-white font-bold text-[14px] flex-shrink-0">
-            Hi
+    <div className="min-h-screen flex items-center justify-center px-6 py-10">
+      <div className="w-full max-w-[460px] rounded-[24px] border border-[var(--border)] bg-white shadow-modal overflow-hidden">
+        <div className="px-8 py-7 border-b border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f7fbff_100%)]">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-10 h-10 rounded-[14px] bg-[var(--blue)] grid place-items-center text-white font-bold text-[14px] shadow-[0_12px_24px_rgba(37,99,235,0.18)]">
+              Hi
+            </div>
+            <div>
+              <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text)]">HiPo Identification System</h1>
+              <p className="text-[12px] text-[var(--text3)]">Minimal access flow for role-based sign-in.</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-[16px] font-bold">HiPo Identification System</h1>
-            <p className="text-[11px] text-[#8a8880]">4A Leadership Framework · Role-based access</p>
+
+          <div className={`px-4 py-3 rounded-[16px] text-[13px] leading-relaxed ${alertClasses.info}`}>
+            Enter the work email registered in the access configuration. Admin uploads stay available after sign-in from the Data Uploads page.
           </div>
         </div>
 
-        {step === 'email' && (
-          <div>
-            <div className={`px-[14px] py-[10px] rounded-lg text-[13px] mb-4 flex gap-2 items-start leading-relaxed ${alertClasses.info}`}>
-              <span>📧</span>
-              <div>Enter the work email registered in the access config. Admin uploads are available after sign-in from the Data Uploads page.</div>
-            </div>
-
-            <div className="mb-[14px]">
-              <label className="block text-[12px] font-medium text-[#5a5955] mb-[5px]">Work Email Address</label>
-              <input
-                type="text"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && sendOTP()}
-                placeholder="you@company.com"
-                className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] bg-white text-[#1a1a18]"
-              />
-            </div>
-
-            {emailMsg && (
-              <div className={`px-[14px] py-[10px] rounded-lg text-[13px] mb-[10px] ${alertClasses[emailMsg.type] || ''}`}>
-                {emailMsg.text}
+        <div className="px-8 py-7">
+          {step === 'email' && (
+            <div>
+              <div className="mb-4">
+                <label className="block text-[12px] font-medium text-[var(--text2)] mb-2">Work Email Address</label>
+                <input
+                  type="text"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && sendOTP()}
+                  placeholder="you@company.com"
+                  className="w-full px-4 py-[11px] border border-[var(--border2)] rounded-[14px] text-[14px] bg-white text-[var(--text)]"
+                />
               </div>
-            )}
 
-            <button
-              onClick={sendOTP}
-              className="w-full inline-flex items-center justify-center gap-[6px] py-[9px] px-[18px] rounded-lg text-[13px] font-medium bg-[#534AB7] text-white hover:bg-[#3C3489] transition-all border-none cursor-pointer"
-            >
-              Send OTP
-            </button>
-          </div>
-        )}
+              {emailMsg && (
+                <div className={`px-4 py-3 rounded-[14px] text-[13px] mb-3 ${alertClasses[emailMsg.type] || ''}`}>
+                  {emailMsg.text}
+                </div>
+              )}
 
-        {step === 'otp' && (
-          <div>
-            <div className="bg-[#EEEDFE] border border-[rgba(83,74,183,0.2)] rounded-r p-4 mb-[14px] text-center">
-              <p className="text-[12px] text-[#3C3489]">A one-time password has been generated.</p>
-              <p className="text-[12px] text-[#3C3489] mt-1">(Check terminal if mail is disabled.)</p>
-            </div>
-
-            <p className="text-[13px] text-[#5a5955] mb-3">
-              Enter the OTP sent for <strong>{email}</strong>.
-            </p>
-
-            <div className="mb-[14px]">
-              <label className="block text-[12px] font-medium text-[#5a5955] mb-[5px]">One-Time Password</label>
-              <input
-                type="text"
-                value={otpInput}
-                onChange={e => setOtpInput(e.target.value.replace(/\D/g, ''))}
-                onKeyDown={e => e.key === 'Enter' && verifyOTP()}
-                autoFocus
-                placeholder="······"
-                maxLength={6}
-                className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[20px] font-bold text-center tracking-[6px] bg-white text-[#1a1a18]"
-              />
-            </div>
-
-            {otpMsg && (
-              <div className={`px-[14px] py-[10px] rounded-lg text-[13px] mb-[10px] ${alertClasses[otpMsg.type] || ''}`}>
-                {otpMsg.text}
-              </div>
-            )}
-
-            <button
-              onClick={verifyOTP}
-              className="w-full inline-flex items-center justify-center gap-[6px] py-[9px] px-[18px] rounded-lg text-[13px] font-medium bg-[#534AB7] text-white hover:bg-[#3C3489] transition-all border-none cursor-pointer"
-            >
-              Verify and Sign In
-            </button>
-
-            <div className="flex justify-between mt-[10px]">
-              <button
-                onClick={() => setStep('email')}
-                className="bg-transparent text-[#8a8880] border-none text-[12px] p-1 cursor-pointer hover:text-[#534AB7]"
-              >
-                Change email
-              </button>
               <button
                 onClick={sendOTP}
-                disabled={resendDisabled}
-                className="bg-transparent text-[#8a8880] border-none text-[12px] p-1 cursor-pointer hover:text-[#534AB7] disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center py-[11px] px-5 rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all border-none cursor-pointer"
               >
-                {resendDisabled ? `Resend (${resendTimer}s)` : 'Resend OTP'}
+                Send OTP
               </button>
             </div>
-          </div>
-        )}
+          )}
+
+          {step === 'otp' && (
+            <div>
+              <div className="bg-[var(--surface2)] border border-[var(--border)] rounded-[16px] p-4 mb-4 text-center">
+                <p className="text-[12px] text-[var(--blue-t)]">A one-time password has been generated.</p>
+                <p className="text-[12px] text-[var(--text3)] mt-1">Check the terminal if mail delivery is disabled in local development.</p>
+              </div>
+
+              <p className="text-[13px] text-[var(--text2)] mb-3">
+                Enter the OTP sent for <strong className="text-[var(--text)]">{email}</strong>.
+              </p>
+
+              <div className="mb-4">
+                <label className="block text-[12px] font-medium text-[var(--text2)] mb-2">One-Time Password</label>
+                <input
+                  type="text"
+                  value={otpInput}
+                  onChange={e => setOtpInput(e.target.value.replace(/\D/g, ''))}
+                  onKeyDown={e => e.key === 'Enter' && verifyOTP()}
+                  autoFocus
+                  placeholder="000000"
+                  maxLength={6}
+                  className="w-full px-4 py-[11px] border border-[var(--border2)] rounded-[14px] text-[22px] font-semibold text-center tracking-[0.42em] bg-white text-[var(--text)]"
+                />
+              </div>
+
+              {otpMsg && (
+                <div className={`px-4 py-3 rounded-[14px] text-[13px] mb-3 ${alertClasses[otpMsg.type] || ''}`}>
+                  {otpMsg.text}
+                </div>
+              )}
+
+              <button
+                onClick={verifyOTP}
+                className="w-full inline-flex items-center justify-center py-[11px] px-5 rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all border-none cursor-pointer"
+              >
+                Verify and Sign In
+              </button>
+
+              <div className="flex justify-between mt-3">
+                <button
+                  onClick={() => setStep('email')}
+                  className="bg-transparent text-[var(--text3)] border-none text-[12px] p-1 cursor-pointer hover:text-[var(--blue)]"
+                >
+                  Change email
+                </button>
+                <button
+                  onClick={sendOTP}
+                  disabled={resendDisabled}
+                  className="bg-transparent text-[var(--text3)] border-none text-[12px] p-1 cursor-pointer hover:text-[var(--blue)] disabled:opacity-50"
+                >
+                  {resendDisabled ? `Resend (${resendTimer}s)` : 'Resend OTP'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

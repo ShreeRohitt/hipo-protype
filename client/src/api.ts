@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:3001/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api').replace(/\/$/, '');
 
 function getHeaders() {
   const token = localStorage.getItem('hipo_token');
@@ -110,6 +110,20 @@ export const api = {
   async getAudit() {
     const res = await fetch(`${API_BASE}/audit`, { headers: getHeaders() });
     return handleRes(res);
+  },
+
+  async getWorkflowRecords() {
+    const res = await fetch(`${API_BASE}/workflow/records`, { headers: getHeaders() });
+    return handleRes(res);
+  },
+
+  async downloadWorkflowExport() {
+    const res = await fetch(`${API_BASE}/workflow/export.csv`, { headers: getHeaders() });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(text || res.statusText || 'Export failed');
+    }
+    return res.text();
   },
 
   async saveOverride(data: { empId: string; overrideType: string; decision: string; justification: string }) {

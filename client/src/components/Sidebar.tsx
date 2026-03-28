@@ -2,15 +2,14 @@
 
 import React from 'react';
 import { useStore } from '../store';
-import { systemDecision } from '../scoring';
 
 interface NavSection {
   title: string;
-  items: { id: string; icon: string; label: string; badge?: number }[];
+  items: { id: string; icon: string; label: string; badge?: number }[]; 
 }
 
 export default function Sidebar() {
-  const { currentUser, activePage, setActivePage, ratings, skipOverrides } = useStore();
+  const { currentUser, activePage, setActivePage, ratings, workflowRecords } = useStore();
   if (!currentUser) return null;
 
   const sections: NavSection[] = [];
@@ -29,8 +28,8 @@ export default function Sidebar() {
   if (currentUser.isSkip) {
     const emps = currentUser.skipEmps || [];
     const pendCount = emps.filter(e => {
-      const sys = systemDecision(e.empId, emps, ratings);
-      return (sys === 'HiPo' || sys === 'Tie') && !skipOverrides[e.empId];
+      const record = workflowRecords[e.empId];
+      return record?.teamDecisionReady && !record.skipDecision;
     }).length;
     sections.push({
       title: 'Skip Review',
@@ -77,10 +76,10 @@ export default function Sidebar() {
   });
 
   return (
-    <aside className="w-[210px] bg-white border-r border-[#e2e0d8] overflow-y-auto flex-shrink-0">
+    <aside className="w-[220px] bg-white/92 border-r border-[var(--border)] overflow-y-auto flex-shrink-0 backdrop-blur-sm">
       {sections.map(sec => (
-        <div key={sec.title}>
-          <div className="px-[10px] pt-[9px] pb-[3px] text-[10px] font-semibold text-[#8a8880] uppercase tracking-wider">
+        <div key={sec.title} className="py-2">
+          <div className="px-4 pt-3 pb-2 text-[10px] font-semibold text-[var(--text3)] uppercase tracking-[0.18em]">
             {sec.title}
           </div>
           {sec.items.map(item => {
@@ -89,13 +88,13 @@ export default function Sidebar() {
               <div
                 key={item.id}
                 onClick={() => setActivePage(item.id)}
-                className={`flex items-center gap-2 py-[7px] px-[10px] cursor-pointer text-[13px] rounded-[7px] mx-[6px] my-[1px] transition-all
-                  ${isActive ? 'bg-[#EEEDFE] text-[#3C3489] font-medium' : 'text-[#5a5955] hover:bg-[#f8f7f4] hover:text-[#1a1a18]'}`}
+                className={`flex items-center gap-3 py-[9px] px-4 cursor-pointer text-[13px] rounded-[12px] mx-3 my-[2px] transition-all
+                  ${isActive ? 'bg-[var(--blue-l)] text-[var(--blue-t)] font-medium border border-[rgba(37,99,235,0.14)]' : 'text-[var(--text2)] border border-transparent hover:bg-[var(--surface2)] hover:text-[var(--text)]'}`}
               >
                 <span className="text-[13px] w-[18px] text-center flex-shrink-0">{item.icon}</span>
                 {item.label}
                 {item.badge ? (
-                  <span className="ml-auto bg-[#BA7517] text-white text-[10px] px-[6px] py-[1px] rounded-[10px] font-semibold">
+                  <span className="ml-auto bg-[#2563eb] text-white text-[10px] px-[7px] py-[2px] rounded-full font-semibold">
                     {item.badge}
                   </span>
                 ) : null}

@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import { create } from 'zustand';
-import { Employee, Rating, Override, AuditEntry, RoleName, CompetencyKey } from './types';
+import { Employee, Rating, Override, AuditEntry, RoleName, CompetencyKey, WorkflowRecord } from './types';
 import { calcScore } from './scoring';
 import { api } from './api';
 
@@ -46,6 +46,7 @@ interface HiPoStore {
   mgrOverrides: Record<string, Override>;
   skipOverrides: Record<string, Override>;
   buOverrides: Record<string, Override>;
+  workflowRecords: Record<string, WorkflowRecord>;
   auditLog: AuditEntry[];
   activePage: string;
   isDataLoaded: boolean;
@@ -85,6 +86,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
   mgrOverrides: {},
   skipOverrides: {},
   buOverrides: {},
+  workflowRecords: {},
   auditLog: [],
   activePage: 'rating',
   toast: null,
@@ -133,11 +135,12 @@ export const useStore = create<HiPoStore>((set, get) => ({
     set({
       currentUser: null,
       employees: [],
-      ratings: {},
-      mgrOverrides: {},
-      skipOverrides: {},
-      buOverrides: {},
-      isDataLoaded: false
+        ratings: {},
+        mgrOverrides: {},
+        skipOverrides: {},
+        buOverrides: {},
+        workflowRecords: {},
+        isDataLoaded: false
     });
   },
 
@@ -146,11 +149,12 @@ export const useStore = create<HiPoStore>((set, get) => ({
       const { currentUser } = get();
       if (!currentUser) return;
 
-      const [emps, apiRatings, apiOverrides, apiAudit] = await Promise.all([
+      const [emps, apiRatings, apiOverrides, apiAudit, apiWorkflow] = await Promise.all([
         api.getEmployees(),
         api.getRatings(),
         api.getOverrides(),
-        api.getAudit()
+        api.getAudit(),
+        api.getWorkflowRecords()
       ]);
 
       // Distribute employees based on user context
@@ -190,6 +194,11 @@ export const useStore = create<HiPoStore>((set, get) => ({
         if (ov.overrideType === 'bu_head') buOv[ov.empId] = ov;
       });
 
+      const workflowMap: Record<string, WorkflowRecord> = {};
+      apiWorkflow.forEach((record: WorkflowRecord) => {
+        workflowMap[record.empId] = record;
+      });
+
       set({
         employees: emps,
         currentUser: { ...currentUser, myEmps, skipEmps, buEmps, hrEmps },
@@ -197,6 +206,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
         mgrOverrides: mgrOv,
         skipOverrides: skipOv,
         buOverrides: buOv,
+        workflowRecords: workflowMap,
         auditLog: apiAudit,
         isDataLoaded: true
       });
@@ -251,6 +261,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
       get().showToast(`Saved and Locked successfully`);
       const updated = { ...r, locked: true, lockedAt: result.lockedAt, score: result.score };
       set({ ratings: { ...ratings, [empId]: updated } });
+      await get().fetchInitialData();
     } catch (err: any) {
       get().showToast('Failed to lock rating: ' + err.message, 'warn');
     }
@@ -298,6 +309,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
     }
     set({ ratings: updated });
     get().showToast(`Successfully locked ${successCount} rating(s).`);
+    await get().fetchInitialData();
   },
 
   saveMgrOverride: async (empId, decision, justification) => {
@@ -308,6 +320,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
         const res = await api.saveOverride({ empId, overrideType: 'manager', decision, justification });
         set({ mgrOverrides: { ...mgrOverrides, [empId]: res } });
         get().showToast('Override saved to database.');
+        await get().fetchInitialData();
     } catch(err: any) {
         get().showToast('Failed to save override: ' + err.message, 'warn');
     }
@@ -320,20 +333,24 @@ export const useStore = create<HiPoStore>((set, get) => ({
     delete updated[empId];
     set({ mgrOverrides: updated });
     get().showToast('Override removed.');
+    await get().fetchInitialData();
   },
 
   saveSkipDecision: async (empId, decision, note) => {
-    const { skipOverrides, currentUser } = get();
+    const { skipOverrides, currentUser, workflowRecords } = get();
     if (!currentUser) return;
-    if (decision === 'Rejected' && !note) {
-      get().showToast('Justification mandatory when rejecting.', 'warn');
+    const record = workflowRecords[empId];
+    const changesManagerDecision = !!record && record.managerDecision !== decision;
+    if (changesManagerDecision && !note.trim()) {
+      get().showToast('Justification is mandatory when skip changes the manager decision.', 'warn');
       return;
     }
     
     try {
-      const res = await api.saveOverride({ empId, overrideType: 'skip_manager', decision, justification: note });
+      const res = await api.saveOverride({ empId, overrideType: 'skip_manager', decision, justification: note.trim() });
       set({ skipOverrides: { ...skipOverrides, [empId]: res } });
       get().showToast('Decision saved to database.');
+      await get().fetchInitialData();
     } catch(err: any) {
         get().showToast('Failed to save decision: ' + err.message, 'warn');
     }
@@ -345,6 +362,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
     const updated = { ...skipOverrides };
     delete updated[empId];
     set({ skipOverrides: updated });
+    await get().fetchInitialData();
   },
 
   saveBuOverride: async (empId, decision, justification) => {
@@ -355,6 +373,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
       const res = await api.saveOverride({ empId, overrideType: 'bu_head', decision, justification });
       set({ buOverrides: { ...buOverrides, [empId]: res } });
       get().showToast('BU Head override saved.');
+      await get().fetchInitialData();
     } catch(err: any) {
       get().showToast('Failed to save override: ' + err.message, 'warn');
     }
@@ -367,6 +386,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
     delete updated[empId];
     set({ buOverrides: updated });
     get().showToast('Override removed.');
+    await get().fetchInitialData();
   },
 
   setActivePage: (page) => set({ activePage: page }),

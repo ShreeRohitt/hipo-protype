@@ -115,6 +115,7 @@ export type SystemDecision =
 export type EffectiveStatus =
   | 'HiPo'
   | 'HiPo (Override)'
+  | 'HiPo (Skip Mgr)'
   | 'HiPo (BU Head)'
   | 'Not HiPo (Override)'
   | 'Not HiPo (Skip Mgr)'
@@ -234,4 +235,54 @@ export interface DashboardData {
   totalOverrides: number;
   managerStats: ManagerStats[];
   scoreBins: { label: string; count: number }[];
+}
+
+export type WorkflowSystemDecision = 'HiPo' | 'Watch' | 'Developing' | 'Tie' | 'Pending';
+export type WorkflowManagerDecision = 'HiPo' | 'Not HiPo' | 'Tie' | 'Pending';
+export type WorkflowFinalStatus =
+  | 'HiPo'
+  | 'HiPo (Manager)'
+  | 'HiPo (Skip Mgr)'
+  | 'HiPo (BU Head)'
+  | 'Not HiPo'
+  | 'Not HiPo (Manager)'
+  | 'Not HiPo (Skip Mgr)'
+  | 'Not HiPo (BU Head)'
+  | 'Watch'
+  | 'Developing'
+  | 'Tie'
+  | 'Pending';
+
+export interface WorkflowRecord {
+  empId: string;
+  name: string;
+  designation: string;
+  sector: string;
+  businessUnit: string;
+  function: string;
+  managerName: string;
+  managerEmpId: string;
+  email: string;
+  tenure: number;
+  tenureGroup: TenureGroup;
+  location: string;
+  level: string;
+  score: number | null;
+  locked: boolean;
+  systemDecision: WorkflowSystemDecision;
+  managerDecision: WorkflowManagerDecision;
+  managerJustification: string;
+  managerOverrideId: number | null;
+  skipDecision: 'HiPo' | 'Not HiPo' | '';
+  skipJustification: string;
+  skipOverrideId: number | null;
+  buHeadDecision: 'HiPo' | 'Not HiPo' | '';
+  buHeadJustification: string;
+  buHeadOverrideId: number | null;
+  finalStatus: WorkflowFinalStatus;
+  teamSize: number;
+  teamLocked: boolean;
+  teamDecisionReady: boolean;
+  skipReviewComplete: boolean;
+  nextStage: 'Manager Rating' | 'Manager Decision' | 'Skip Review' | 'BU Head Review' | 'Final';
 }

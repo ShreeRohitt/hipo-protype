@@ -15,6 +15,7 @@ import ratingRoutes from './routes/ratings.js';
 import overrideRoutes from './routes/overrides.js';
 import auditRoutes from './routes/audit.js';
 import adminRoutes from './routes/admin.js';
+import workflowRoutes from './routes/workflow.js';
 
 dotenv.config();
 
@@ -39,6 +40,7 @@ app.use('/api/ratings', ratingRoutes);
 app.use('/api/overrides', overrideRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/workflow', workflowRoutes);
 
 // ── Health check ──
 

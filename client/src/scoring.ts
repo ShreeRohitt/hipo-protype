@@ -47,8 +47,10 @@ export function systemDecision(
   const myScore = calcScore(myRating);
   if (myScore === null) return 'Pending';
 
-  // Get all scored employees in the same tenure group
-  const group = employees.filter(e => e.tenureGroup === emp.tenureGroup);
+  // Rank only within the employee's manager team and tenure group.
+  const group = employees.filter(
+    e => e.managerEmpId === emp.managerEmpId && e.tenureGroup === emp.tenureGroup
+  );
   const scores = group
     .map(e => ({ id: e.empId, score: calcScore(ratingsMap[e.empId]) }))
     .filter((x): x is { id: string; score: number } => x.score !== null);
@@ -84,9 +86,9 @@ export function effectiveStatus(
     return buOverrides[empId].decision === 'HiPo' ? 'HiPo (BU Head)' : 'Not HiPo (BU Head)';
   }
 
-  // Skip Manager rejection
-  if (skipOverrides[empId]?.decision === 'Rejected') {
-    return 'Not HiPo (Skip Mgr)';
+  // Skip Manager calibration
+  if (skipOverrides[empId]) {
+    return skipOverrides[empId].decision === 'HiPo' ? 'HiPo (Skip Mgr)' : 'Not HiPo (Skip Mgr)';
   }
 
   // Manager override
@@ -105,8 +107,8 @@ export function badgeClass(decision: string): string {
   if (decision === 'Watch') return 'bg-amber-light text-amber-dark';
   if (decision === 'Tie') return 'bg-yellow-100 text-yellow-800 border border-yellow-400';
   if (decision.includes('Not HiPo') || decision === 'Developing') return 'bg-gray-200 text-gray-600';
-  if (decision === 'Confirmed') return 'bg-teal-light text-teal-dark';
-  if (decision === 'Rejected') return 'bg-red-light text-red-dark';
+  if (decision === 'HiPo' || decision === 'Confirmed') return 'bg-teal-light text-teal-dark';
+  if (decision === 'Not HiPo' || decision === 'Rejected') return 'bg-red-light text-red-dark';
   return 'bg-gray-100 text-gray-500';
 }
 
