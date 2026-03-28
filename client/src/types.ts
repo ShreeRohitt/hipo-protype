@@ -290,6 +290,7 @@ export interface WorkflowRecord {
   teamSize: number;
   teamLocked: boolean;
   teamDecisionReady: boolean;
+  skipRequired: boolean;
   skipReviewComplete: boolean;
   nextStage: 'Manager Rating' | 'Manager Decision' | 'Skip Review' | 'BU Head Review' | 'Final';
 }

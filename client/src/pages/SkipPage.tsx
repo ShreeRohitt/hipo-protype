@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
+import { WorkflowRecord } from '../types';
 import { capitalize } from '../scoring';
 import Badge from '../components/Badge';
 
@@ -18,29 +19,72 @@ export default function SkipPage() {
   if (!currentUser?.isSkip) return null;
 
   const mgrIds = currentUser.mgrIds || [];
+  type ManagerOption = { mgrId: string; managerName: string; teamRecords: WorkflowRecord[] };
+
+  const managerOptions = useMemo<ManagerOption[]>(() => {
+    return mgrIds
+      .map(mgrId => {
+        const teamRecords = Object.values(workflowRecords).filter(record => nid(record.managerEmpId) === nid(mgrId));
+        if (!teamRecords.length) return null;
+        return {
+          mgrId,
+          managerName: teamRecords[0]?.managerName || mgrId,
+          teamRecords,
+        };
+      })
+      .filter((option): option is ManagerOption => !!option);
+  }, [mgrIds, workflowRecords]);
+  const [selectedManagerId, setSelectedManagerId] = useState('');
+
+  useEffect(() => {
+    if (!managerOptions.length) {
+      setSelectedManagerId('');
+      return;
+    }
+    if (!managerOptions.some(option => option.mgrId === selectedManagerId)) {
+      setSelectedManagerId(managerOptions[0].mgrId);
+    }
+  }, [managerOptions, selectedManagerId]);
+
+  const selectedManager = managerOptions.find(option => option.mgrId === selectedManagerId) || null;
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-[6px]">Skip Manager - Team Calibration</h2>
+      <h2 className="text-[20px] font-bold mb-[6px]">Skip Manager - Optional Overrides</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
-        Review the full team for each mapped manager. Skip can retain, remove, or add HiPo nominations after the manager has locked the whole team and resolved tie cases.
+        Review the full team for each mapped manager. Skip can retain, remove, or add HiPo nominations after the manager has locked the whole team and resolved tie cases, but nothing here is mandatory.
       </p>
 
-      {mgrIds.map((mgrId) => {
-        const teamRecords = Object.values(workflowRecords).filter(record => nid(record.managerEmpId) === nid(mgrId));
-        if (!teamRecords.length) return null;
+      {managerOptions.length > 0 && (
+        <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[18px]">
+          <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
+          <select
+            value={selectedManagerId}
+            onChange={e => setSelectedManagerId(e.target.value)}
+            className="w-full max-w-[360px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+          >
+            {managerOptions.map(option => (
+              <option key={option.mgrId} value={option.mgrId}>
+                {capitalize(option.managerName)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
-        const managerName = teamRecords[0]?.managerName || mgrId;
+      {selectedManager && (() => {
+        const teamRecords = [...selectedManager.teamRecords];
+        const managerName = selectedManager.managerName;
         const teamReady = teamRecords.every(record => record.teamDecisionReady);
         const skipDone = teamRecords.filter(record => record.skipDecision).length;
 
         return (
-          <div key={mgrId} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-[18px]">
+          <div key={selectedManager.mgrId} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-[18px]">
             <div className="flex items-center justify-between mb-[14px]">
               <div>
                 <div className="text-[15px] font-semibold">{capitalize(managerName)}'s Team</div>
                 <div className="text-[12px] text-[#8a8880]">
-                  {teamRecords.length} employees · {skipDone}/{teamRecords.length} skip-reviewed
+                  {teamRecords.length} employees · {skipDone} optional override{skipDone === 1 ? '' : 's'} saved
                 </div>
               </div>
               {teamReady && teamRecords.some(r => !r.skipDecision) && (
@@ -71,9 +115,9 @@ export default function SkipPage() {
               .map(record => <SkipEmpRow key={record.empId} empId={record.empId} teamReady={teamReady} />)}
           </div>
         );
-      })}
+      })()}
 
-      {mgrIds.length === 0 && (
+      {managerOptions.length === 0 && (
         <div className="text-center py-12 text-[#8a8880]">
           <div className="text-[36px] mb-[10px]">Pending</div>
           <p>No teams in your skip scope. Check Manages_Manager_IDs in access config.</p>
@@ -114,12 +158,12 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
             {record.empId} · {record.tenureGroup} · Score: {record.score?.toFixed(2) || '—'}
           </div>
         </div>
-        <Badge variant={decisionVariant(record.managerDecision)}>Manager: {record.managerDecision}</Badge>
-        {record.skipDecision ? (
-          <Badge variant={decisionVariant(record.skipDecision)}>Skip: {record.skipDecision}</Badge>
-        ) : (
-          <Badge variant="pending">Skip pending</Badge>
-        )}
+          <Badge variant={decisionVariant(record.managerDecision)}>Manager: {record.managerDecision}</Badge>
+          {record.skipDecision ? (
+            <Badge variant={decisionVariant(record.skipDecision)}>Skip: {record.skipDecision}</Badge>
+          ) : (
+            <span className="text-[11px] text-[#8a8880]">No skip override</span>
+          )}
       </div>
 
       <div className="mt-[8px] text-[12px] text-[#5a5955]">

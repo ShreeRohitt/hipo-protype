@@ -106,8 +106,8 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head'),
     }
 
     if (overrideType === 'bu_head') {
-      if (!workflowRecord.skipReviewComplete) {
-        res.status(400).json({ error: 'BU Head review opens only after skip review is complete for the full manager team' });
+      if (!workflowRecord.teamDecisionReady) {
+        res.status(400).json({ error: 'BU Head review opens after the manager team is fully locked and all tie cases are resolved' });
         return;
       }
       // S10: If BU Head is also a Manager, they must lock their own team first

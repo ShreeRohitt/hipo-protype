@@ -1,15 +1,13 @@
-// Sidebar — role-based navigation with badge counts
-
 import React from 'react';
 import { useStore } from '../store';
 
 interface NavSection {
   title: string;
-  items: { id: string; icon: string; label: string; badge?: number }[]; 
+  items: { id: string; icon: string; label: string; badge?: number }[];
 }
 
 export default function Sidebar() {
-  const { currentUser, activePage, setActivePage, ratings, workflowRecords } = useStore();
+  const { currentUser, activePage, setActivePage, ratings } = useStore();
   if (!currentUser) return null;
 
   const sections: NavSection[] = [];
@@ -26,15 +24,10 @@ export default function Sidebar() {
   }
 
   if (currentUser.isSkip) {
-    const emps = currentUser.skipEmps || [];
-    const pendCount = emps.filter(e => {
-      const record = workflowRecords[e.empId];
-      return record?.teamDecisionReady && !record.skipDecision;
-    }).length;
     sections.push({
       title: 'Skip Review',
       items: [
-        { id: 'skip', icon: '✔', label: 'Review & Confirm', badge: pendCount || undefined },
+        { id: 'skip', icon: '✓', label: 'Review & Overrides' },
       ],
     });
   }
@@ -53,7 +46,7 @@ export default function Sidebar() {
       title: 'Analytics',
       items: [
         { id: 'dashboard', icon: '▦', label: 'Dashboard' },
-        { id: 'central', icon: '≡', label: 'Central Sheet' },
+        { id: 'central', icon: '☰', label: 'Central Sheet' },
         { id: 'overrides', icon: '⚠', label: 'Override Log' },
       ],
     });
@@ -76,10 +69,10 @@ export default function Sidebar() {
   });
 
   return (
-    <aside className="w-[220px] bg-white/92 border-r border-[var(--border)] overflow-y-auto flex-shrink-0 backdrop-blur-sm">
+    <aside className="w-[190px] bg-white/92 border-r border-[var(--border)] overflow-y-auto flex-shrink-0 backdrop-blur-sm">
       {sections.map(sec => (
         <div key={sec.title} className="py-2">
-          <div className="px-4 pt-3 pb-2 text-[10px] font-semibold text-[var(--text3)] uppercase tracking-[0.18em]">
+          <div className="px-3 pt-3 pb-2 text-[10px] font-semibold text-[var(--text3)] uppercase tracking-[0.16em]">
             {sec.title}
           </div>
           {sec.items.map(item => {
@@ -88,10 +81,10 @@ export default function Sidebar() {
               <div
                 key={item.id}
                 onClick={() => setActivePage(item.id)}
-                className={`flex items-center gap-3 py-[9px] px-4 cursor-pointer text-[13px] rounded-[12px] mx-3 my-[2px] transition-all
+                className={`flex items-center gap-2 py-[9px] px-3 cursor-pointer text-[13px] rounded-[12px] mx-2 my-[2px] transition-all
                   ${isActive ? 'bg-[var(--blue-l)] text-[var(--blue-t)] font-medium border border-[rgba(37,99,235,0.14)]' : 'text-[var(--text2)] border border-transparent hover:bg-[var(--surface2)] hover:text-[var(--text)]'}`}
               >
-                <span className="text-[13px] w-[18px] text-center flex-shrink-0">{item.icon}</span>
+                <span className="text-[13px] w-[16px] text-center flex-shrink-0">{item.icon}</span>
                 {item.label}
                 {item.badge ? (
                   <span className="ml-auto bg-[#2563eb] text-white text-[10px] px-[7px] py-[2px] rounded-full font-semibold">

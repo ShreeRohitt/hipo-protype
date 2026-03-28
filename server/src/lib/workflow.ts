@@ -90,6 +90,7 @@ export interface WorkflowRecord {
   teamSize: number;
   teamLocked: boolean;
   teamDecisionReady: boolean;
+  skipRequired: boolean;
   skipReviewComplete: boolean;
   nextStage: 'Manager Rating' | 'Manager Decision' | 'Skip Review' | 'BU Head Review' | 'Final';
 }
@@ -196,10 +197,34 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
     query<RatingRow>(`SELECT * FROM ratings WHERE emp_id = ANY($1)`, [relatedEmpIds]),
     query<OverrideRow>(`SELECT * FROM overrides WHERE emp_id = ANY($1)`, [scopedIds]),
   ]);
+  const accessUsersResult = await query<{
+    emp_id: string;
+    roles: string[] | string;
+    manages_manager_ids: string[] | string;
+  }>(`SELECT emp_id, roles, manages_manager_ids FROM access_users WHERE active = TRUE`);
 
   const ratingsByEmpId = new Map(ratingsResult.rows.map(row => [row.emp_id, row]));
   const overridesByKey = new Map(overridesResult.rows.map(row => [`${row.emp_id}:${row.override_type}`, row]));
   const teamByManagerEmpId = new Map<string, EmployeeRow[]>();
+  const managerHasSkipReviewer = new Map<string, boolean>();
+
+  const parsePgArray = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.map(item => String(item).trim()).filter(Boolean);
+    if (typeof value === 'string') {
+      return value.replace(/^{|}$/g, '').replace(/"/g, '').split(',').map(item => item.trim()).filter(Boolean);
+    }
+    return [];
+  };
+
+  for (const user of accessUsersResult.rows) {
+    const roles = parsePgArray(user.roles);
+    const managesManagerIds = parsePgArray(user.manages_manager_ids);
+    if (!roles.includes('Skip_Manager')) continue;
+    for (const managerId of managesManagerIds) {
+      if (!managerId) continue;
+      managerHasSkipReviewer.set(managerId, true);
+    }
+  }
 
   for (const employee of relatedEmployees) {
     const key = employee.manager_emp_id || '';
@@ -226,18 +251,17 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
         overridesByKey.get(`${member.emp_id}:manager`)
       ) !== 'Tie');
 
+    const skipRequired = !!managerHasSkipReviewer.get(employee.manager_emp_id || '');
     const skipReviewComplete =
-      teamDecisionReady &&
-      team.every(member => overridesByKey.has(`${member.emp_id}:skip_manager`));
+      !skipRequired ||
+      team.some(member => overridesByKey.has(`${member.emp_id}:skip_manager`));
 
     let nextStage: WorkflowRecord['nextStage'] = 'Final';
     if (!teamLocked) {
       nextStage = 'Manager Rating';
     } else if (!teamDecisionReady) {
       nextStage = 'Manager Decision';
-    } else if (!skipOverride) {
-      nextStage = 'Skip Review';
-    } else if (skipReviewComplete && !buHeadOverride) {
+    } else if (!buHeadOverride) {
       nextStage = 'BU Head Review';
     }
 
@@ -275,6 +299,7 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
       teamSize: team.length || teamWithScores.length,
       teamLocked,
       teamDecisionReady,
+      skipRequired,
       skipReviewComplete,
       nextStage,
     };
