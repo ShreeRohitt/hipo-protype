@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import { Router, Request, Response } from 'express';
-import { requireAuth, getScopedEmpIds } from '../middleware/auth.js';
+import { requireAuth, requireRole, getScopedEmpIds } from '../middleware/auth.js';
 import { query } from '../db/connection.js';
 import { getWorkflowRecordForEmployee } from '../lib/workflow.js';
 
@@ -50,7 +50,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
  * - Skip_Manager can create 'skip_manager' overrides
  * - BU_Head can create 'bu_head' overrides
  */
-router.post('/', requireAuth, async (req: Request, res: Response) => {
+router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head'), async (req: Request, res: Response) => {
   try {
     if (!req.user) { res.status(401).json({ error: 'Not authenticated' }); return; }
 
@@ -110,17 +110,32 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
         res.status(400).json({ error: 'BU Head review opens only after skip review is complete for the full manager team' });
         return;
       }
+      // S10: If BU Head is also a Manager, they must lock their own team first
+      if (req.user.roles.includes('Manager')) {
+        const unlockedResult = await query(
+          `SELECT COUNT(*) as cnt FROM employees e
+           LEFT JOIN ratings r ON e.emp_id = r.emp_id
+           WHERE e.manager_emp_id = $1 AND (r.locked IS NULL OR r.locked = FALSE)`,
+          [req.user.empId]
+        );
+        if (parseInt(unlockedResult.rows[0].cnt) > 0) {
+          res.status(400).json({ error: 'Complete and lock your own team ratings before submitting BU Head overrides' });
+          return;
+        }
+      }
     }
 
     const normalizedJustification = String(justification ?? '').trim();
-    if (overrideType !== 'skip_manager' && !normalizedJustification) {
-      res.status(400).json({ error: 'Justification is required for this action' });
-      return;
+    if (overrideType !== 'skip_manager') {
+      if (normalizedJustification.length < 50) {
+        res.status(400).json({ error: 'Justification must be at least 50 characters' });
+        return;
+      }
     }
     if (overrideType === 'skip_manager') {
       const sameAsManager = workflowRecord.managerDecision === decision;
-      if (!sameAsManager && !normalizedJustification) {
-        res.status(400).json({ error: 'Justification is required when skip manager changes the manager decision' });
+      if (!sameAsManager && normalizedJustification.length < 50) {
+        res.status(400).json({ error: 'Justification must be at least 50 characters when changing the manager decision' });
         return;
       }
     }
@@ -141,17 +156,30 @@ router.post('/', requireAuth, async (req: Request, res: Response) => {
 
     const r = result.rows[0];
 
+    // C3: Capture original decision before this override
+    let originalDecision = '';
+    if (overrideType === 'manager') {
+      originalDecision = workflowRecord.systemDecision;
+    } else if (overrideType === 'skip_manager') {
+      originalDecision = workflowRecord.managerDecision;
+    } else if (overrideType === 'bu_head') {
+      originalDecision = workflowRecord.skipDecision || workflowRecord.managerDecision;
+    }
+
     // Audit
     await query(
-      `INSERT INTO audit_log (action, by_emp_id, by_name, by_role, target_emp_id, detail)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO audit_log (action, by_emp_id, by_name, by_role, target_emp_id, target_emp_name, detail, original_decision, new_decision)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         `${overrideType} Override`,
         req.user.empId,
         req.user.name,
         req.user.roles[0],
         empId,
-        normalizedJustification ? `${decision} — "${normalizedJustification}"` : `${decision} — no justification provided`,
+        workflowRecord.name,
+        normalizedJustification || null,
+        originalDecision,
+        decision,
       ]
     );
 

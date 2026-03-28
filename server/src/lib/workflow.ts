@@ -71,6 +71,10 @@ export interface WorkflowRecord {
   location: string;
   level: string;
   score: number | null;
+  act: number | null;
+  adapt: number | null;
+  align: number | null;
+  anticipate: number | null;
   locked: boolean;
   systemDecision: SystemDecision;
   managerDecision: ManagerDecision;
@@ -252,6 +256,10 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
       location: employee.location || '',
       level: employee.level || '',
       score: toDecisionScore(ratingsByEmpId.get(employee.emp_id)),
+      act: ratingsByEmpId.get(employee.emp_id)?.act ?? null,
+      adapt: ratingsByEmpId.get(employee.emp_id)?.adapt ?? null,
+      align: ratingsByEmpId.get(employee.emp_id)?.align ?? null,
+      anticipate: ratingsByEmpId.get(employee.emp_id)?.anticipate ?? null,
       locked: !!ratingsByEmpId.get(employee.emp_id)?.locked,
       systemDecision,
       managerDecision,

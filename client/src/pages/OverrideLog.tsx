@@ -19,7 +19,31 @@ export default function OverrideLog() {
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-4">Override & Audit Log</h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-[20px] font-bold">Override & Audit Log</h2>
+        {auditLog.length > 0 && (
+          <button
+            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#e2e0d8] bg-white text-[#3a3935] hover:bg-[#f8f7f4]"
+            onClick={() => {
+              const headers = ['Time', 'User', 'Role', 'Action', 'Employee', 'Employee ID', 'Original Decision', 'New Decision', 'Detail'];
+              const rows = [...auditLog].reverse().map(e => [
+                e.createdAt, e.byName || '', e.byRole || '', e.action,
+                e.targetEmpName || '', e.targetEmpId || '', e.originalDecision || '', e.newDecision || '', e.detail || '',
+              ]);
+              const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+              const blob = new Blob([csv], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `hipo_audit_log_${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Export CSV
+          </button>
+        )}
+      </div>
 
       <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
         {auditLog.length === 0 ? (

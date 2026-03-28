@@ -5,6 +5,7 @@ import Badge from '../components/Badge';
 
 export default function BuHeadPage() {
   const { currentUser, workflowRecords } = useStore();
+  const [showFinalOnly, setShowFinalOnly] = useState(false);
   if (!currentUser?.isBuHead) return null;
 
   const scope = Object.values(workflowRecords).filter(record =>
@@ -28,38 +29,50 @@ export default function BuHeadPage() {
         Review only the final manager shortlist after skip review is complete. BU Head becomes the last business approver before BUHR export.
       </p>
 
-      <div className="grid grid-cols-4 gap-[14px] mb-[18px]">
-        <StatCard value={`${scope.length}`} label="Employees in Scope" color="var(--purple)" />
-        <StatCard value={`${shortlisted.filter(record => record.managerDecision === 'HiPo').length}`} label="Manager HiPos" color="var(--teal)" />
-        <StatCard value={`${readyForBu.length}`} label="Ready for BU Head" color="var(--amber)" />
-        <StatCard value={`${finalised.length}`} label="BU Head Decisions" color="var(--coral)" />
+      <div className="flex items-center gap-[14px] mb-[18px]">
+        <div className="grid grid-cols-4 gap-[14px] flex-1">
+          <StatCard value={`${scope.length}`} label="Employees in Scope" color="var(--purple)" />
+          <StatCard value={`${shortlisted.filter(record => record.managerDecision === 'HiPo').length}`} label="Manager HiPos" color="var(--teal)" />
+          <StatCard value={`${readyForBu.length}`} label="Ready for BU Head" color="var(--amber)" />
+          <StatCard value={`${finalised.length}`} label="BU Head Decisions" color="var(--coral)" />
+        </div>
+        <button
+          onClick={() => setShowFinalOnly(!showFinalOnly)}
+          className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${showFinalOnly ? 'bg-[#0F6E56] text-white border-[#0F6E56]' : 'bg-white text-[#3a3935] border-[#e2e0d8]'}`}
+        >
+          {showFinalOnly ? 'Show All' : 'Final HiPo List'}
+        </button>
       </div>
 
-      {Object.entries(byMgr).map(([managerName, records]) => (
-        <div key={managerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
-          <div className="flex items-center justify-between mb-[14px]">
-            <div className="text-[15px] font-semibold">{capitalize(managerName)}</div>
-            <Badge variant="manager">{records.length} shortlisted</Badge>
-          </div>
+      {Object.entries(byMgr).map(([managerName, records]) => {
+        const displayRecords = showFinalOnly ? records.filter(r => r.finalStatus.startsWith('HiPo')) : records;
+        if (displayRecords.length === 0) return null;
+        return (
+          <div key={managerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
+            <div className="flex items-center justify-between mb-[14px]">
+              <div className="text-[15px] font-semibold">{capitalize(managerName)}</div>
+              <Badge variant="manager">{displayRecords.length} shortlisted</Badge>
+            </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  {['Employee', 'Score', 'System', 'Manager', 'Skip', 'Final', 'BU Head Decision'].map(th => (
-                    <th key={th} className="text-left text-[11px] font-semibold text-[#8a8880] uppercase tracking-wider px-[10px] py-2 border-b-2 border-[#e2e0d8] whitespace-nowrap">{th}</th>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    {['Employee', 'Score', 'System', 'Manager', 'Skip', 'Final', 'BU Head Decision'].map(th => (
+                      <th key={th} className="text-left text-[11px] font-semibold text-[#8a8880] uppercase tracking-wider px-[10px] py-2 border-b-2 border-[#e2e0d8] whitespace-nowrap">{th}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayRecords.sort((a, b) => (b.score || 0) - (a.score || 0)).map(record => (
+                    <BuRow key={record.empId} empId={record.empId} />
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {records.sort((a, b) => (b.score || 0) - (a.score || 0)).map(record => (
-                  <BuRow key={record.empId} empId={record.empId} />
-                ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       {shortlisted.length === 0 && (
         <div className="text-center py-12 text-[#8a8880]">
@@ -76,6 +89,7 @@ function BuRow({ empId }: { empId: string }) {
   const record = workflowRecords[empId];
   const [decision, setDecision] = useState<'HiPo' | 'Not HiPo' | ''>('');
   const [justification, setJustification] = useState('');
+  const [showDetail, setShowDetail] = useState(false);
 
   useEffect(() => {
     if (!record) return;
@@ -97,8 +111,8 @@ function BuRow({ empId }: { empId: string }) {
       showToast('Select a decision.', 'warn');
       return;
     }
-    if (!justification.trim()) {
-      showToast('Justification is mandatory.', 'warn');
+    if (justification.trim().length < 50) {
+      showToast('Justification must be at least 50 characters.', 'warn');
       return;
     }
     saveBuOverride(record.empId, decision, justification.trim());
@@ -109,6 +123,22 @@ function BuRow({ empId }: { empId: string }) {
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px]">
         <strong>{capitalize(record.name)}</strong>
         <div className="text-[10px] text-[#8a8880]">{record.empId}</div>
+        <button
+          onClick={() => setShowDetail(!showDetail)}
+          className="mt-[3px] text-[10px] text-[#3366CC] hover:underline cursor-pointer bg-transparent border-none p-0"
+        >
+          {showDetail ? '▾ Hide competencies' : '▸ Show competencies'}
+        </button>
+        {showDetail && (
+          <div className="grid grid-cols-4 gap-2 mt-2 pt-2 border-t border-[#e2e0d8]">
+            {(['ACT', 'ADAPT', 'ALIGN', 'ANTICIPATE'] as const).map(k => (
+              <div key={k} className="text-center">
+                <span className="text-[10px] text-[#8a8884] uppercase">{k}</span>
+                <div className="text-sm font-semibold text-[#3a3935]">{(record as any)[k.toLowerCase()] ?? '—'}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px] font-semibold">
         {record.score !== null ? record.score.toFixed(2) : '—'}
@@ -157,9 +187,12 @@ function BuRow({ empId }: { empId: string }) {
             value={justification}
             onChange={e => setJustification(e.target.value)}
             disabled={!canAct}
-            placeholder="Mandatory justification..."
+            placeholder="Mandatory justification (min 50 characters)..."
             className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] min-h-[40px] resize-y"
           />
+          <div className={`text-[10px] mt-[2px] ${justification.trim().length < 50 ? 'text-[#854F0B]' : 'text-[#8a8880]'}`}>
+            {justification.trim().length}/50 characters
+          </div>
           <div className="flex gap-1 mt-[3px]">
             <button
               onClick={handleSave}

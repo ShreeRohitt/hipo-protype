@@ -12,7 +12,7 @@ const router = Router();
 const WEIGHTS = { act: 0.20, adapt: 0.30, align: 0.30, anticipate: 0.20 };
 
 function calcScore(act: number, adapt: number, align: number, anticipate: number): number {
-  return act * WEIGHTS.act + adapt * WEIGHTS.adapt + align * WEIGHTS.align + anticipate * WEIGHTS.anticipate;
+  return Math.round((act * WEIGHTS.act + adapt * WEIGHTS.adapt + align * WEIGHTS.align + anticipate * WEIGHTS.anticipate) * 100) / 100;
 }
 
 /**

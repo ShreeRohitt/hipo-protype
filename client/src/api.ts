@@ -135,6 +135,15 @@ export const api = {
     return handleRes(res);
   },
 
+  async downloadWorkflowExportXlsx() {
+    const res = await fetch(`${API_BASE}/workflow/export.xlsx`, { headers: getHeaders() });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(text || res.statusText || 'Export failed');
+    }
+    return res.blob();
+  },
+
   async deleteOverride(id: number) {
     const res = await fetch(`${API_BASE}/overrides/${id}`, {
       method: 'DELETE',

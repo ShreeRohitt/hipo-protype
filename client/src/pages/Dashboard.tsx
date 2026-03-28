@@ -79,6 +79,85 @@ export default function Dashboard() {
           ))}
         </div>
       </div>
+
+      <div className="grid grid-cols-2 gap-4 mb-[18px]">
+        {/* Score Distribution */}
+        <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
+          <div className="text-[15px] font-semibold mb-[14px]">Score Distribution</div>
+          {(() => {
+            const bins = [
+              { label: '1.0–1.5', min: 1.0, max: 1.5 },
+              { label: '1.5–2.0', min: 1.5, max: 2.0 },
+              { label: '2.0–2.5', min: 2.0, max: 2.5 },
+              { label: '2.5–3.0', min: 2.5, max: 3.0 },
+              { label: '3.0–3.5', min: 3.0, max: 3.5 },
+              { label: '3.5–4.0', min: 3.5, max: 4.01 },
+            ];
+            const scored = scope.filter(r => r.score != null);
+            const counts = bins.map(b => scored.filter(r => r.score! >= b.min && r.score! < b.max).length);
+            const maxCount = Math.max(...counts, 1);
+            return (
+              <div className="flex items-end gap-2" style={{ height: 120 }}>
+                {bins.map((b, i) => (
+                  <div key={b.label} className="flex-1 flex flex-col items-center gap-1">
+                    <span className="text-xs font-medium text-[#3a3935]">{counts[i]}</span>
+                    <div
+                      className="w-full rounded-t"
+                      style={{
+                        height: `${(counts[i] / maxCount) * 90}px`,
+                        backgroundColor: i >= 4 ? '#0F6E56' : i >= 2 ? '#BA7517' : '#d0cec5',
+                        minHeight: counts[i] > 0 ? 4 : 0,
+                      }}
+                    />
+                    <span className="text-[10px] text-[#8a8884]">{b.label}</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* HiPo Breakdown by Tenure Band */}
+        <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
+          <div className="text-[15px] font-semibold mb-[14px]">HiPo Breakdown by Tenure Band</div>
+          {(['0-3 years', '3+ years'] as const).map(band => {
+            const bandRecords = scope.filter(r => r.tenureGroup === band);
+            const hipoCount = bandRecords.filter(r => r.finalStatus.startsWith('HiPo')).length;
+            const watchCount = bandRecords.filter(r => r.finalStatus === 'Watch').length;
+            const devCount = bandRecords.filter(r => r.finalStatus === 'Developing').length;
+            const otherCount = bandRecords.length - hipoCount - watchCount - devCount;
+            const total = bandRecords.length || 1;
+            return (
+              <div key={band} className="mb-3">
+                <div className="flex justify-between mb-1">
+                  <span className="text-[13px] font-medium">{band}</span>
+                  <span className="text-[12px] text-[#8a8880]">{bandRecords.length} employees</span>
+                </div>
+                <div className="flex h-5 rounded overflow-hidden bg-[#f0eeea]">
+                  {hipoCount > 0 && <div style={{ width: `${(hipoCount / total) * 100}%` }} className="bg-[#0F6E56]" title={`HiPo: ${hipoCount}`} />}
+                  {watchCount > 0 && <div style={{ width: `${(watchCount / total) * 100}%` }} className="bg-[#BA7517]" title={`Watch: ${watchCount}`} />}
+                  {devCount > 0 && <div style={{ width: `${(devCount / total) * 100}%` }} className="bg-[#d0cec5]" title={`Developing: ${devCount}`} />}
+                  {otherCount > 0 && <div style={{ width: `${(otherCount / total) * 100}%` }} className="bg-[#e8e6e0]" title={`Other: ${otherCount}`} />}
+                </div>
+              </div>
+            );
+          })}
+          <div className="flex gap-4 mt-3 text-[10px] text-[#6a6965]">
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#0F6E56] inline-block" /> HiPo</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#BA7517] inline-block" /> Watch</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#d0cec5] inline-block" /> Developing</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-[#e8e6e0] inline-block" /> Other</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Completion Overview */}
+      <div className="grid grid-cols-4 gap-[14px] mb-[18px]">
+        <StatCard value={`${scope.length}`} label="Total Employees" color="var(--purple)" />
+        <StatCard value={`${scope.filter(r => r.score != null).length}`} label="Fully Rated" color="var(--teal)" />
+        <StatCard value={`${rated.length}`} label="Locked" color="var(--amber)" />
+        <StatCard value={`${scope.filter(r => r.score == null).length}`} label="Pending" color="var(--coral)" />
+      </div>
     </div>
   );
 }

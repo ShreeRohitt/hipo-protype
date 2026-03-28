@@ -26,8 +26,6 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
   const [ovOpen, setOvOpen] = useState(false);
   const [ovDecision, setOvDecision] = useState('HiPo');
   const [ovJustification, setOvJustification] = useState('');
-  const [hoveredPill, setHoveredPill] = useState<{ key: CompetencyKey; level: number } | null>(null);
-
   const { ratings, mgrOverrides, workflowRecords, setRating, saveMgrOverride, removeMgrOverride, showToast } = useStore();
 
   const rating = ratings[employee.empId];
@@ -55,8 +53,8 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
   };
 
   const handleSaveOverride = () => {
-    if (!ovJustification.trim()) {
-      showToast('Justification is mandatory.', 'warn');
+    if (ovJustification.trim().length < 50) {
+      showToast('Justification must be at least 50 characters', 'warn');
       return;
     }
     saveMgrOverride(employee.empId, ovDecision, ovJustification.trim());
@@ -93,9 +91,15 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
           <span className="text-[11px] text-[#8a8880]">Unrated</span>
         )}
 
-        <Badge variant={locked ? 'ok' : 'pending'} className="ml-2">
-          {locked ? '🔒 Locked' : `✎ ${ratedCount}/4`}
-        </Badge>
+        {locked ? (
+          <Badge variant="ok" className="ml-2">🔒 Locked</Badge>
+        ) : ratedCount === 0 ? (
+          <Badge variant="pending" className="ml-2">Not Started</Badge>
+        ) : ratedCount < 4 ? (
+          <Badge variant="watch" className="ml-2">In Progress</Badge>
+        ) : (
+          <Badge variant="ok" className="ml-2">Completed</Badge>
+        )}
 
         <span className={`text-[#8a8880] text-[12px] flex-shrink-0 ml-2 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}>
           ▾
@@ -117,7 +121,6 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
               const comp = COMPETENCIES[key];
               const colors = PILL_COLORS[key];
               const currentVal = getRatingValue(rating, key);
-              const selectedAnchor = currentVal !== null ? BARS[key][currentVal as 1|2|3|4] : null;
 
               return (
                 <div key={key} className="rounded-lg bg-[#f8f7f4] border border-[#e2e0d8] px-[14px] py-[10px]">
@@ -133,97 +136,54 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
                       <div className="text-[10px] text-[#8a8880] leading-tight">
                         {(comp.weight * 100).toFixed(0)}% weight
                       </div>
+                      <p className="text-xs italic text-[#8a8884] mt-0.5">{comp.question}</p>
                     </div>
 
-                    {/* Pill buttons */}
-                    <div className="flex items-center gap-[6px]">
-                      {([1, 2, 3, 4] as const).map(n => {
-                        const anchor = BARS[key][n];
-                        const selected = currentVal === n;
-                        const isHovered = hoveredPill?.key === key && hoveredPill?.level === n;
+                  </div>
 
-                        return (
-                          <div key={n} className="relative">
-                            <button
-                              type="button"
-                              disabled={locked}
-                              onClick={() => handleSetRating(key, n)}
-                              onMouseEnter={() => setHoveredPill({ key, level: n })}
-                              onMouseLeave={() => setHoveredPill(null)}
-                              className="rating-pill"
-                              style={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: '50%',
-                                border: `2px solid ${selected ? colors.fill : '#d0cec5'}`,
-                                background: selected ? colors.fill : 'white',
-                                color: selected ? 'white' : '#5a5955',
-                                fontSize: 13,
-                                fontWeight: 600,
-                                cursor: locked ? 'default' : 'pointer',
-                                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                                transform: isHovered && !locked ? 'scale(1.15)' : 'scale(1)',
-                                boxShadow: selected ? `0 2px 8px ${colors.fill}40` : isHovered ? '0 2px 8px rgba(0,0,0,0.12)' : 'none',
-                                opacity: locked ? 0.65 : 1,
-                              }}
+                  {/* BARS rating cards */}
+                  <div className="flex flex-col gap-2 mt-2">
+                    {([1, 2, 3, 4] as const).map(level => {
+                      const anchor = BARS[key][level];
+                      const selected = currentVal === level;
+                      return (
+                        <button
+                          key={level}
+                          onClick={() => handleSetRating(key, level)}
+                          disabled={locked}
+                          className={`flex items-start gap-3 p-3 rounded-lg border-2 text-left transition-all ${
+                            selected
+                              ? 'border-[var(--comp-color)] bg-[var(--comp-color-light)]'
+                              : 'border-[#e2e0d8] hover:border-[#c5c3bc]'
+                          } ${locked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                          style={{
+                            '--comp-color': colors.fill,
+                            '--comp-color-light': colors.light,
+                            borderColor: selected ? colors.fill : undefined,
+                            backgroundColor: selected ? colors.light : undefined,
+                          } as React.CSSProperties}
+                        >
+                          <span
+                            className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold"
+                            style={{
+                              background: selected ? colors.fill : '#f0eeea',
+                              color: selected ? 'white' : '#5a5955',
+                            }}
+                          >
+                            {level}
+                          </span>
+                          <div>
+                            <span
+                              className="font-semibold text-sm"
+                              style={{ color: selected ? colors.fill : '#3a3935' }}
                             >
-                              {n}
-                            </button>
-
-                            {/* Tooltip */}
-                            {isHovered && !locked && (
-                              <div
-                                className="rating-tooltip"
-                                style={{
-                                  position: 'absolute',
-                                  bottom: 'calc(100% + 8px)',
-                                  left: '50%',
-                                  transform: 'translateX(-50%)',
-                                  background: '#1a1a18',
-                                  color: 'white',
-                                  padding: '8px 12px',
-                                  borderRadius: 8,
-                                  fontSize: 11,
-                                  lineHeight: 1.45,
-                                  width: 220,
-                                  zIndex: 50,
-                                  boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
-                                  pointerEvents: 'none',
-                                }}
-                              >
-                                <div style={{ fontWeight: 700, marginBottom: 3, color: colors.light }}>
-                                  {n} — {anchor.label}
-                                </div>
-                                <div style={{ opacity: 0.85 }}>
-                                  {anchor.description}
-                                </div>
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    bottom: -5,
-                                    left: '50%',
-                                    transform: 'translateX(-50%) rotate(45deg)',
-                                    width: 10,
-                                    height: 10,
-                                    background: '#1a1a18',
-                                  }}
-                                />
-                              </div>
-                            )}
+                              {anchor.label}
+                            </span>
+                            <p className="text-xs text-[#6a6965] mt-0.5 leading-relaxed">{anchor.description}</p>
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Selected level label */}
-                    {selectedAnchor && (
-                      <div
-                        className="ml-2 px-[10px] py-[3px] rounded-full text-[11px] font-medium transition-all"
-                        style={{ background: colors.light, color: colors.text }}
-                      >
-                        {selectedAnchor.label}
-                      </div>
-                    )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -234,7 +194,7 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
           {locked && sys !== 'Pending' && (
             <div className="mt-[11px] p-[11px] border border-dashed border-[#BA7517] rounded-lg bg-[#fffbf0]">
               <h4 className="text-[12px] font-semibold text-[#854F0B] mb-[7px]">
-                ⚙ System: <Badge variant={getStatusVariant(sys)}>{sys}</Badge>
+                ⚙ System: <Badge variant={getStatusVariant(sys)}>{sys === 'Tie' ? 'Tie — Pending Decision' : sys}</Badge>
               </h4>
 
               {sys === 'Tie' && (
@@ -288,6 +248,7 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
                     placeholder="Mandatory justification…"
                     className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] mt-[6px] resize-y min-h-[60px] font-inherit"
                   />
+                  <span className="text-xs text-[#8a8884]">{ovJustification.trim().length}/50 characters</span>
                   <button
                     onClick={handleSaveOverride}
                     className="mt-[6px] inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#534AB7] hover:text-[#534AB7] transition-all cursor-pointer"

@@ -58,6 +58,23 @@ export default function CentralSheet() {
     }
   };
 
+  const exportXlsx = async () => {
+    try {
+      const resp = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/workflow/export.xlsx`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('hipo_token')}` },
+      });
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hipo_workflow_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Excel export failed:', err);
+    }
+  };
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -65,12 +82,20 @@ export default function CentralSheet() {
           <h2 className="text-[20px] font-bold">Central Sheet</h2>
           <p className="text-[13px] text-[#8a8880] mt-[2px]">Workflow truth across manager, skip manager, BU Head, and final status</p>
         </div>
-        <button
-          onClick={exportCsv}
-          className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#534AB7] hover:text-[#534AB7] transition-all cursor-pointer"
-        >
-          Export CSV
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={exportCsv}
+            className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#534AB7] hover:text-[#534AB7] transition-all cursor-pointer"
+          >
+            Export CSV
+          </button>
+          <button
+            onClick={exportXlsx}
+            className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#0F6E56] hover:text-[#0F6E56] transition-all cursor-pointer"
+          >
+            Export Excel
+          </button>
+        </div>
       </div>
 
       <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
@@ -97,8 +122,8 @@ export default function CentralSheet() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                {['Emp ID', 'Name', 'Manager', 'Score', 'System', 'Manager', 'Skip', 'BU Head', 'Final', 'Next Stage'].map(th => (
-                  <th key={th} className="text-left text-[11px] font-semibold text-[#8a8880] uppercase tracking-wider px-[10px] py-2 border-b-2 border-[#e2e0d8] whitespace-nowrap">{th}</th>
+                {['Emp ID', 'Name', 'Manager', 'Score', 'ACT', 'ADAPT', 'ALIGN', 'ANTICIPATE', 'System', 'Manager', 'Skip', 'BU Head', 'Final', 'Next Stage'].map((th, idx) => (
+                  <th key={`${th}-${idx}`} className="text-left text-[11px] font-semibold text-[#8a8880] uppercase tracking-wider px-[10px] py-2 border-b-2 border-[#e2e0d8] whitespace-nowrap">{th}</th>
                 ))}
               </tr>
             </thead>
@@ -109,6 +134,10 @@ export default function CentralSheet() {
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[13px] font-semibold">{capitalize(record.name)}</td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px]">{capitalize(record.managerName)}</td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{record.score !== null ? record.score.toFixed(2) : '—'}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).act ?? '—'}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).adapt ?? '—'}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).align ?? '—'}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).anticipate ?? '—'}</td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.systemDecision)}>{record.systemDecision}</Badge></td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
                     <Badge variant={record.managerDecision === 'HiPo' ? 'override' : record.managerDecision === 'Tie' ? 'tie' : record.managerDecision === 'Pending' ? 'pending' : 'not-hipo'}>

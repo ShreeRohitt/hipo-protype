@@ -14,7 +14,7 @@ function decisionVariant(decision: string) {
 }
 
 export default function SkipPage() {
-  const { currentUser, workflowRecords } = useStore();
+  const { currentUser, workflowRecords, saveSkipDecision } = useStore();
   if (!currentUser?.isSkip) return null;
 
   const mgrIds = currentUser.mgrIds || [];
@@ -43,8 +43,20 @@ export default function SkipPage() {
                   {teamRecords.length} employees · {skipDone}/{teamRecords.length} skip-reviewed
                 </div>
               </div>
-              <Badge variant={teamReady ? 'ok' : 'pending'}>
-                {teamReady ? 'Ready for skip review' : 'Awaiting manager closure'}
+              {teamReady && teamRecords.some(r => !r.skipDecision) && (
+                <button
+                  className="ml-auto px-3 py-1.5 text-xs font-medium rounded-lg bg-[#3366CC] text-white hover:bg-[#2952a3]"
+                  onClick={async () => {
+                    for (const r of teamRecords.filter(rec => !rec.skipDecision)) {
+                      await saveSkipDecision(r.empId, r.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo', '');
+                    }
+                  }}
+                >
+                  Confirm Shortlist
+                </button>
+              )}
+              <Badge variant={teamReady && teamRecords.every(r => r.skipDecision) ? 'ok' : teamReady ? 'manager' : 'pending'}>
+                {teamReady && teamRecords.every(r => r.skipDecision) ? 'Validated' : teamReady ? 'Submitted' : 'Pending'}
               </Badge>
             </div>
 
@@ -76,6 +88,7 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
   const record = workflowRecords[empId];
   const [decision, setDecision] = useState<'HiPo' | 'Not HiPo'>('Not HiPo');
   const [note, setNote] = useState('');
+  const [showDetail, setShowDetail] = useState(false);
 
   useEffect(() => {
     if (!record) return;
@@ -115,6 +128,23 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
       {record.managerJustification && (
         <div className="mt-[6px] text-[12px] text-[#5a5955]">
           Manager justification: "{record.managerJustification}"
+        </div>
+      )}
+
+      <button
+        onClick={() => setShowDetail(!showDetail)}
+        className="mt-[6px] text-[11px] text-[#3366CC] hover:underline cursor-pointer bg-transparent border-none p-0"
+      >
+        {showDetail ? '▾ Hide competencies' : '▸ Show competencies'}
+      </button>
+      {showDetail && (
+        <div className="grid grid-cols-4 gap-2 mt-2 pt-2 border-t border-[#e2e0d8]">
+          {(['ACT', 'ADAPT', 'ALIGN', 'ANTICIPATE'] as const).map(k => (
+            <div key={k} className="text-center">
+              <span className="text-[10px] text-[#8a8884] uppercase">{k}</span>
+              <div className="text-sm font-semibold text-[#3a3935]">{(record as any)[k.toLowerCase()] ?? '—'}</div>
+            </div>
+          ))}
         </div>
       )}
 

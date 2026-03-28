@@ -71,10 +71,31 @@ router.post('/upload-employees', requireAuth, requireRole('BUHR', 'BU_Head'), up
         managerName: fv(r as Record<string, unknown>, 'Manager Name', 'ManagerName', 'Manager_Name'),
         managerEmpId: nid(fv(r as Record<string, unknown>, 'Manager Emp ID', 'ManagerEmpID', 'Manager_Emp_ID')),
         email: fv(r as Record<string, unknown>, 'Email', 'email', 'Email ID').toLowerCase(),
-        tenure: parseFloat(fv(r as Record<string, unknown>, 'Tenure') || '0') || 0,
+        rawTenure: fv(r as Record<string, unknown>, 'Tenure'),
+        doj: fv(r as Record<string, unknown>, 'DOJ', 'Date of Joining', 'DateOfJoining', 'date_of_joining'),
+        positionLevel: fv(r as Record<string, unknown>, 'Position Level', 'PositionLevel', 'Position_Level'),
         location: fv(r as Record<string, unknown>, 'Location'),
         level: fv(r as Record<string, unknown>, 'Level'),
       })).filter(e => e.empId !== '');
+
+      // C1: Compute tenure — explicit value → DOJ computation → default to 3+ years
+      for (const e of employees) {
+        const parsed = parseFloat(e.rawTenure);
+        if (!isNaN(parsed) && parsed > 0) {
+          (e as any).tenure = parsed;
+        } else if (e.doj) {
+          const dojDate = new Date(e.doj);
+          if (!isNaN(dojDate.getTime())) {
+            (e as any).tenure = +(((Date.now() - dojDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)).toFixed(2));
+          } else {
+            (e as any).tenure = 4;
+            logs.push(`⚠ ${e.name} (${e.empId}): invalid DOJ, defaulting to 3+ years band`);
+          }
+        } else {
+          (e as any).tenure = 4;
+          logs.push(`⚠ ${e.name} (${e.empId}): no Tenure or DOJ, defaulting to 3+ years band`);
+        }
+      }
 
       if (employees.length === 0) { logs.push(`No valid employees found in sheet "${sn}"`); continue; }
 
@@ -89,18 +110,34 @@ router.post('/upload-employees', requireAuth, requireRole('BUHR', 'BU_Head'), up
 
         // Insert all employees
         for (const e of employees) {
-          const tenureGroup = e.tenure <= 3 ? '0-3 years' : '3+ years';
+          const tenureGroup = (e as any).tenure <= 3 ? '0-3 years' : '3+ years';
           await client.query(
-            `INSERT INTO employees (emp_id, full_name, designation, sector, business_unit, function, 
-             manager_name, manager_emp_id, email, tenure, tenure_group, location, level)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            `INSERT INTO employees (emp_id, full_name, designation, sector, business_unit, function,
+             manager_name, manager_emp_id, email, tenure, tenure_group, location, level, doj, position_level)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
              ON CONFLICT (emp_id) DO UPDATE SET
                full_name = $2, designation = $3, sector = $4, business_unit = $5, function = $6,
                manager_name = $7, manager_emp_id = $8, email = $9, tenure = $10, tenure_group = $11,
-               location = $12, level = $13`,
+               location = $12, level = $13, doj = $14, position_level = $15`,
             [e.empId, e.name, e.designation, e.sector, e.businessUnit, e.function,
-             e.managerName, e.managerEmpId, e.email, e.tenure, tenureGroup, e.location, e.level]
+             e.managerName, e.managerEmpId, e.email, (e as any).tenure, tenureGroup, e.location, e.level,
+             e.doj || null, e.positionLevel || null]
           );
+        }
+
+        // C6: Validate manager_emp_ids against access_users
+        const uniqueMgrIds = [...new Set(employees.map(e => e.managerEmpId).filter(Boolean))];
+        if (uniqueMgrIds.length > 0) {
+          const mgrCheck = await client.query(
+            `SELECT emp_id FROM access_users WHERE emp_id = ANY($1)`,
+            [uniqueMgrIds]
+          );
+          const validMgrIds = new Set(mgrCheck.rows.map((r: any) => r.emp_id));
+          for (const mgrId of uniqueMgrIds) {
+            if (!validMgrIds.has(mgrId)) {
+              logs.push(`⚠ Manager Emp ID "${mgrId}" not found in Access Config`);
+            }
+          }
         }
 
         await client.query('COMMIT');

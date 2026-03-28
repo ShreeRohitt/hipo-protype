@@ -40,6 +40,8 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
       targetEmpId: r.target_emp_id,
       targetEmpName: r.target_emp_name,
       detail: r.detail,
+      originalDecision: r.original_decision || '',
+      newDecision: r.new_decision || '',
       createdAt: r.created_at,
     }));
 

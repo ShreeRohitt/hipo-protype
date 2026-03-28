@@ -314,7 +314,12 @@ export const useStore = create<HiPoStore>((set, get) => ({
 
   saveMgrOverride: async (empId, decision, justification) => {
     const { mgrOverrides, currentUser } = get();
-    if (!currentUser || !justification) return;
+    if (!currentUser || !justification || justification.trim().length < 50) {
+      if (justification && justification.trim().length < 50) {
+        get().showToast('Justification must be at least 50 characters', 'warn');
+      }
+      return;
+    }
     
     try {
         const res = await api.saveOverride({ empId, overrideType: 'manager', decision, justification });

@@ -24,10 +24,12 @@ CREATE TABLE IF NOT EXISTS employees (
   manager_name  VARCHAR(200),
   manager_emp_id VARCHAR(50),
   email         VARCHAR(200),
+  doj           DATE,
   tenure        NUMERIC(5,2) DEFAULT 0,
   tenure_group  tenure_group NOT NULL DEFAULT '0-3 years',
   location      VARCHAR(100),
   level         VARCHAR(50),
+  position_level VARCHAR(50),
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -118,6 +120,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
   target_emp_id   VARCHAR(50),
   target_emp_name VARCHAR(200),
   detail          TEXT,
+  original_decision VARCHAR(100),
+  new_decision      VARCHAR(100),
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

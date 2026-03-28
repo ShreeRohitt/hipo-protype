@@ -10,6 +10,7 @@ export interface Competency {
   key: CompetencyKey;
   label: string;
   fullName: string;
+  question: string;     // PRD question text for the rating UI
   weight: number;
   color: string;        // CSS variable name, e.g. 'var(--purple)'
   colorHex: string;     // raw hex for charts, e.g. '#534AB7'
@@ -114,10 +115,10 @@ export type SystemDecision =
 
 export type EffectiveStatus =
   | 'HiPo'
-  | 'HiPo (Override)'
+  | 'HiPo (Manager)'
   | 'HiPo (Skip Mgr)'
   | 'HiPo (BU Head)'
-  | 'Not HiPo (Override)'
+  | 'Not HiPo (Manager)'
   | 'Not HiPo (Skip Mgr)'
   | 'Not HiPo (BU Head)'
   | 'Watch'
@@ -136,6 +137,8 @@ export interface AuditEntry {
   targetEmpId: string;
   targetEmpName?: string;
   detail: string;
+  originalDecision?: string;
+  newDecision?: string;
   createdAt: string;
 }
 
@@ -268,6 +271,10 @@ export interface WorkflowRecord {
   location: string;
   level: string;
   score: number | null;
+  act: number | null;
+  adapt: number | null;
+  align: number | null;
+  anticipate: number | null;
   locked: boolean;
   systemDecision: WorkflowSystemDecision;
   managerDecision: WorkflowManagerDecision;

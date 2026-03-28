@@ -12,12 +12,12 @@ export function calcScore(rating: Rating | undefined): number | null {
   if (rating.act == null || rating.adapt == null || rating.align == null || rating.anticipate == null) {
     return null;
   }
-  return (
+  const raw =
     rating.act * COMPETENCIES.ACT.weight +
     rating.adapt * COMPETENCIES.ADAPT.weight +
     rating.align * COMPETENCIES.ALIGN.weight +
-    rating.anticipate * COMPETENCIES.ANTICIPATE.weight
-  );
+    rating.anticipate * COMPETENCIES.ANTICIPATE.weight;
+  return Math.round(raw * 100) / 100;
 }
 
 // ── Get competency value from rating by key ──
@@ -93,7 +93,7 @@ export function effectiveStatus(
 
   // Manager override
   if (mgrOverrides[empId]) {
-    return mgrOverrides[empId].decision === 'HiPo' ? 'HiPo (Override)' : 'Not HiPo (Override)';
+    return mgrOverrides[empId].decision === 'HiPo' ? 'HiPo (Manager)' : 'Not HiPo (Manager)';
   }
 
   // System decision
