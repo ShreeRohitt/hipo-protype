@@ -116,7 +116,11 @@ export default function CentralSheet() {
                     </Badge>
                   </td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-                    {record.skipDecision ? <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge> : '—'}
+                    {!record.skipRequired ? (
+                      <span className="text-[11px] text-[#8a8880]">NA</span>
+                    ) : record.skipDecision ? (
+                      <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge>
+                    ) : '—'}
                   </td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
                     {record.buHeadDecision ? <Badge variant={record.buHeadDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.buHeadDecision}</Badge> : '—'}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { capitalize } from '../scoring';
 import Badge from '../components/Badge';
@@ -17,8 +17,20 @@ export default function BuHeadPage() {
     if (!byMgr[record.managerName]) byMgr[record.managerName] = [];
     byMgr[record.managerName].push(record);
   });
+  const managerNames = useMemo(() => Object.keys(byMgr).sort((a, b) => a.localeCompare(b)), [byMgr]);
+  const [selectedManagerName, setSelectedManagerName] = useState('');
 
-  const readyForBu = shortlisted.filter(record => record.skipReviewComplete);
+  useEffect(() => {
+    if (!managerNames.length) {
+      setSelectedManagerName('');
+      return;
+    }
+    if (!managerNames.includes(selectedManagerName)) {
+      setSelectedManagerName(managerNames[0]);
+    }
+  }, [managerNames, selectedManagerName]);
+
+  const readyForBu = shortlisted.filter(record => record.teamDecisionReady);
   const finalised = shortlisted.filter(record => record.buHeadDecision);
 
   return (
@@ -35,11 +47,28 @@ export default function BuHeadPage() {
         <StatCard value={`${finalised.length}`} label="BU Head Decisions" color="var(--coral)" />
       </div>
 
-      {Object.entries(byMgr).map(([managerName, records]) => (
-        <div key={managerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
+      {managerNames.length > 0 && (
+        <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[18px]">
+          <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
+          <select
+            value={selectedManagerName}
+            onChange={e => setSelectedManagerName(e.target.value)}
+            className="w-full max-w-[360px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+          >
+            {managerNames.map(managerName => (
+              <option key={managerName} value={managerName}>
+                {capitalize(managerName)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {selectedManagerName && (
+        <div key={selectedManagerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
           <div className="flex items-center justify-between mb-[14px]">
-            <div className="text-[15px] font-semibold">{capitalize(managerName)}</div>
-            <Badge variant="manager">{records.length} shortlisted</Badge>
+            <div className="text-[15px] font-semibold">{capitalize(selectedManagerName)}</div>
+            <Badge variant="manager">{byMgr[selectedManagerName]?.length || 0} employees</Badge>
           </div>
 
           <div className="overflow-x-auto">
@@ -52,14 +81,14 @@ export default function BuHeadPage() {
                 </tr>
               </thead>
               <tbody>
-                {records.sort((a, b) => (b.score || 0) - (a.score || 0)).map(record => (
+                {[...(byMgr[selectedManagerName] || [])].sort((a, b) => (b.score || 0) - (a.score || 0)).map(record => (
                   <BuRow key={record.empId} empId={record.empId} />
                 ))}
               </tbody>
             </table>
           </div>
         </div>
-      ))}
+      )}
 
       {shortlisted.length === 0 && (
         <div className="text-center py-12 text-[#8a8880]">
@@ -90,7 +119,7 @@ function BuRow({ empId }: { empId: string }) {
 
   if (!record) return null;
 
-  const canAct = record.skipReviewComplete;
+  const canAct = record.teamDecisionReady;
 
   const handleSave = () => {
     if (!decision) {
@@ -125,10 +154,12 @@ function BuRow({ empId }: { empId: string }) {
         )}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        {record.skipDecision ? (
+        {!record.skipRequired ? (
+          <span className="text-[11px] text-[#8a8880]">NA</span>
+        ) : record.skipDecision ? (
           <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge>
         ) : (
-          <Badge variant="pending">Pending</Badge>
+          <span className="text-[11px] text-[#8a8880]">No override</span>
         )}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
