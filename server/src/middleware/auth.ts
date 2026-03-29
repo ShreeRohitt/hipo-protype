@@ -27,6 +27,44 @@ declare global {
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret';
 
+function normalizeId(value: unknown): string {
+  return String(value ?? '').trim().replace(/\.0+$/, '');
+}
+
+async function getDescendantEmpIds(managerIds: string[]): Promise<string[]> {
+  const normalizedRoots = managerIds.map(normalizeId).filter(Boolean);
+  if (!normalizedRoots.length) return [];
+
+  const result = await query<{ emp_id: string; manager_emp_id: string | null }>(
+    'SELECT emp_id, manager_emp_id FROM employees'
+  );
+
+  const byManager = new Map<string, string[]>();
+  for (const row of result.rows) {
+    const managerId = normalizeId(row.manager_emp_id);
+    const empId = normalizeId(row.emp_id);
+    if (!managerId || !empId) continue;
+    const existing = byManager.get(managerId) || [];
+    existing.push(empId);
+    byManager.set(managerId, existing);
+  }
+
+  const collected = new Set<string>();
+  const queue = [...normalizedRoots];
+
+  while (queue.length) {
+    const currentManagerId = queue.shift()!;
+    const directs = byManager.get(currentManagerId) || [];
+    for (const empId of directs) {
+      if (collected.has(empId)) continue;
+      collected.add(empId);
+      queue.push(empId);
+    }
+  }
+
+  return [...collected];
+}
+
 /**
  * Verify JWT token from Authorization header.
  * Attaches decoded user to req.user.
@@ -97,11 +135,7 @@ export async function getScopedEmpIds(user: AuthUser): Promise<string[]> {
 
   if (roles.includes('BU_Head')) {
     if (user.managesManagerIds.length > 0) {
-      const result = await query(
-        'SELECT emp_id FROM employees WHERE manager_emp_id = ANY($1)',
-        [user.managesManagerIds]
-      );
-      empIds.push(...result.rows.map(r => r.emp_id));
+      empIds.push(...await getDescendantEmpIds(user.managesManagerIds));
     } else {
       const result = await query(
         'SELECT emp_id FROM employees WHERE business_unit = $1 OR sector = $1',

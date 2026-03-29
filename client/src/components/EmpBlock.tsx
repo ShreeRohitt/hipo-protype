@@ -39,6 +39,11 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
   const sys = systemDecision(employee.empId, pool, ratings);
   const ov = mgrOverrides[employee.empId];
   const workflow = workflowRecords[employee.empId];
+  const levelLabel = employee.level?.toUpperCase().includes('LX')
+    ? 'LX'
+    : employee.level?.toUpperCase().includes('EX')
+      ? 'EX'
+      : employee.level || '—';
 
   useEffect(() => {
     if (ov) {
@@ -88,9 +93,14 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
         className="px-[14px] py-[11px] flex items-center gap-[10px] cursor-pointer select-none hover:bg-[#f8f7f4] rounded-xl"
       >
         <div className="flex-1">
-          <div className="font-medium text-[14px]">{capitalize(employee.name)}</div>
+          <div className="font-medium text-[14px] flex items-center gap-2">
+            <span>{capitalize(employee.name)}</span>
+            <span className="px-2 py-[2px] rounded-full text-[10px] font-semibold bg-[#f0eeea] text-[#5a5955]">
+              {levelLabel}
+            </span>
+          </div>
           <div className="text-[11px] text-[#8a8880]">
-            {employee.empId} · {employee.designation || ''} · {employee.location || ''} ·{' '}
+            {employee.empId} · {levelLabel} · {employee.designation || ''} · {employee.location || ''} ·{' '}
             {employee.tenure} yrs
           </div>
         </div>

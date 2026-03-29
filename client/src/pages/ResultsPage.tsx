@@ -43,6 +43,11 @@ export default function ResultsPage() {
               const record = workflowRecords[e.empId];
               const eff = record?.finalStatus || systemDecision(e.empId, list, ratings);
               const ov = record?.managerJustification ? { byName: currentUser.name } : null;
+              const levelLabel = e.level?.toUpperCase().includes('LX')
+                ? 'LX'
+                : e.level?.toUpperCase().includes('EX')
+                  ? 'EX'
+                  : e.level || '—';
 
               const ringClass = sc !== null
                 ? (sc >= 3 ? 'border-[#0F6E56] bg-[#E1F5EE] text-[#085041]' :
@@ -53,8 +58,13 @@ export default function ResultsPage() {
               return (
                 <div key={e.empId} className="bg-white border border-[#e2e0d8] rounded-r p-[11px] pl-[14px] flex items-center gap-[10px] mb-[7px]">
                   <div className="flex-1">
-                    <div className="font-medium">{capitalize(e.name)}</div>
-                    <div className="text-[11px] text-[#8a8880]">{e.empId} · {e.tenureGroup} · {e.tenure} yrs</div>
+                    <div className="font-medium flex items-center gap-2">
+                      <span>{capitalize(e.name)}</span>
+                      <span className="px-2 py-[2px] rounded-full text-[10px] font-semibold bg-[#f0eeea] text-[#5a5955]">
+                        {levelLabel}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#8a8880]">{e.empId} · {levelLabel} · {e.tenureGroup} · {e.tenure} yrs</div>
                   </div>
                   {sc !== null && (
                     <div className={`w-10 h-10 rounded-full flex items-center justify-center text-[12px] font-bold border-2 flex-shrink-0 ${ringClass}`}>

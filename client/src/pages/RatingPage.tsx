@@ -99,7 +99,7 @@ export default function RatingPage() {
 
       <div className="px-[14px] py-[10px] rounded-lg bg-[#EEEDFE] text-[#3C3489] text-[13px] border border-[rgba(83,74,183,0.15)] mb-[14px] flex gap-2 items-start">
         <span>i</span>
-        <div>Rate all 4 competencies for each employee. Once the full team is locked, ratings cannot be changed.</div>
+        <div>Hover over each rating to understand what it means, then rate all employees using the same scale. Once the full team is locked, ratings cannot be changed.</div>
       </div>
 
       {['0-3 years', '3+ years'].map(g => {

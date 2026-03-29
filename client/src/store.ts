@@ -79,6 +79,42 @@ interface HiPoStore {
 
 let toastId = 0;
 
+function normalizeId(value: unknown): string {
+  return String(value ?? '').trim().replace(/\.0+$/, '');
+}
+
+function collectHierarchyEmployees(managerIds: string[], employees: Employee[]) {
+  const roots = managerIds.map(normalizeId).filter(Boolean);
+  if (!roots.length) return [];
+
+  const byManager = new Map<string, Employee[]>();
+  for (const employee of employees) {
+    const managerId = normalizeId(employee.managerEmpId);
+    if (!managerId) continue;
+    const existing = byManager.get(managerId) || [];
+    existing.push(employee);
+    byManager.set(managerId, existing);
+  }
+
+  const collectedIds = new Set<string>();
+  const collected: Employee[] = [];
+  const queue = [...roots];
+
+  while (queue.length) {
+    const currentManagerId = queue.shift()!;
+    const directs = byManager.get(currentManagerId) || [];
+    for (const employee of directs) {
+      const empId = normalizeId(employee.empId);
+      if (collectedIds.has(empId)) continue;
+      collectedIds.add(empId);
+      collected.push(employee);
+      queue.push(empId);
+    }
+  }
+
+  return collected;
+}
+
 export const useStore = create<HiPoStore>((set, get) => ({
   employees: [],
   currentUser: null,
@@ -123,7 +159,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
       hrEmps: [],
     };
 
-    const defaultPage = ctx.isManager ? 'rating' : ctx.isSkip ? 'skip' : ctx.isBuHead ? 'buhead' : 'dashboard';
+    const defaultPage = ctx.isManager ? 'rating' : ctx.isSkip ? 'skip' : (ctx.isBuHead || ctx.isBuhr) ? 'buhead' : 'dashboard';
 
     set({ currentUser: ctx, activePage: defaultPage, isDataLoaded: false });
     get().fetchInitialData();
@@ -166,15 +202,20 @@ export const useStore = create<HiPoStore>((set, get) => ({
       for (const e of emps) {
         if (currentUser.isManager && e.managerEmpId === currentUser.empId) myEmps.push(e);
         if (currentUser.isSkip && currentUser.mgrIds.includes(e.managerEmpId)) skipEmps.push(e);
-        if (currentUser.isBuHead) {
-          if (currentUser.mgrIds.length) {
-            if (currentUser.mgrIds.includes(e.managerEmpId)) buEmps.push(e);
-          } else {
-            if (e.businessUnit === currentUser.businessUnit || e.sector === currentUser.businessUnit) buEmps.push(e);
-          }
-        }
         if (currentUser.isBuhr) {
           hrEmps.push(e);
+        }
+      }
+
+      if (currentUser.isBuHead) {
+        if (currentUser.mgrIds.length) {
+          buEmps.push(...collectHierarchyEmployees(currentUser.mgrIds, emps));
+        } else {
+          for (const e of emps) {
+            if (e.businessUnit === currentUser.businessUnit || e.sector === currentUser.businessUnit) {
+              buEmps.push(e);
+            }
+          }
         }
       }
 

@@ -30,8 +30,9 @@ export default function Sidebar() {
     });
   }
 
-  if (currentUser.isBuHead) {
-    const buScopeIds = new Set((currentUser.buEmps || []).map(e => e.empId));
+  if (currentUser.isBuHead || currentUser.isBuhr) {
+    const reviewScope = currentUser.isBuHead ? currentUser.buEmps || [] : currentUser.hrEmps || [];
+    const buScopeIds = new Set(reviewScope.map(e => e.empId));
     const buScopeRecords = Object.values(workflowRecords).filter(record => buScopeIds.has(record.empId));
     const pendingBuManagerCount = [
       ...new Set(
@@ -48,7 +49,7 @@ export default function Sidebar() {
         {
           id: 'buhead',
           icon: '◈',
-          label: 'Override & Finalise',
+          label: currentUser.isBuhr ? 'BU Proxy Actions' : 'Override & Finalise',
           badge: pendingBuManagerCount || undefined,
         },
       ],

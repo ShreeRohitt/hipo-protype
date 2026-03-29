@@ -16,13 +16,20 @@ function formatBuHeadDecisionLabel(decision: string): string {
   return formatDecisionLabel(decision);
 }
 
+function levelBucket(level: string) {
+  if (level?.toUpperCase().includes('LX')) return 'LX';
+  if (level?.toUpperCase().includes('EX')) return 'EX';
+  return '—';
+}
+
 export default function BuHeadPage() {
   const { currentUser, workflowRecords } = useStore();
   const [showFinalOnly, setShowFinalOnly] = useState(false);
-  if (!currentUser?.isBuHead) return null;
+  if (!currentUser || (!currentUser.isBuHead && !currentUser.isBuhr)) return null;
 
+  const reviewScope = currentUser.isBuHead ? currentUser.buEmps || [] : currentUser.hrEmps || [];
   const scope = Object.values(workflowRecords).filter(record =>
-    (currentUser.buEmps || []).some(employee => employee.empId === record.empId)
+    reviewScope.some(employee => employee.empId === record.empId)
   );
   const shortlisted = scope;
 
@@ -33,6 +40,7 @@ export default function BuHeadPage() {
   });
   const managerNames = useMemo(() => Object.keys(byMgr).sort((a, b) => a.localeCompare(b)), [byMgr]);
   const [selectedManagerName, setSelectedManagerName] = useState('');
+  const [levelFilter, setLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
 
   useEffect(() => {
     if (!managerNames.length) {
@@ -48,9 +56,9 @@ export default function BuHeadPage() {
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-[6px]">BU Head - Final Review</h2>
+      <h2 className="text-[20px] font-bold mb-[6px]">{currentUser.isBuhr ? 'BU HR Proxy Review' : 'BU Head - Final Review'}</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
-        Review only the final manager shortlist after skip review is complete. BU Head becomes the last business approver before BUHR export.
+        Review the full BU decision flow after manager and skip review. {currentUser.isBuhr ? 'BU HR can act as a proxy for BU Head when needed.' : 'BU Head becomes the last business approver before BUHR export.'}
       </p>
 
       <div className="flex items-center gap-[14px] mb-[18px]">
@@ -68,23 +76,39 @@ export default function BuHeadPage() {
 
       {managerNames.length > 0 && (
         <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[18px]">
-          <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
-          <select
-            value={selectedManagerName}
-            onChange={e => setSelectedManagerName(e.target.value)}
-            className="w-full max-w-[360px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
-          >
-            {managerNames.map(managerName => (
-              <option key={managerName} value={managerName}>
-                {capitalize(managerName)}
-              </option>
-            ))}
-          </select>
+          <div className="flex gap-3 flex-wrap">
+            <div>
+              <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
+              <select
+                value={selectedManagerName}
+                onChange={e => setSelectedManagerName(e.target.value)}
+                className="w-full min-w-[260px] max-w-[360px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+              >
+                {managerNames.map(managerName => (
+                  <option key={managerName} value={managerName}>
+                    {capitalize(managerName)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Level</label>
+              <select
+                value={levelFilter}
+                onChange={e => setLevelFilter(e.target.value as 'All' | 'EX' | 'LX')}
+                className="w-[140px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+              >
+                <option value="All">All</option>
+                <option value="EX">EX</option>
+                <option value="LX">LX</option>
+              </select>
+            </div>
+          </div>
         </div>
       )}
 
       {selectedManagerName && (() => {
-        const allRecords = byMgr[selectedManagerName] || [];
+        const allRecords = (byMgr[selectedManagerName] || []).filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
         const displayRecords = showFinalOnly ? allRecords.filter(r => r.finalStatus.startsWith('HiPo')) : allRecords;
         return (
           <div key={selectedManagerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">

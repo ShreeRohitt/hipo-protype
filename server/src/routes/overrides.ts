@@ -50,7 +50,7 @@ router.get('/', requireAuth, async (req: Request, res: Response) => {
  * - Skip_Manager can create 'skip_manager' overrides
  * - BU_Head can create 'bu_head' overrides
  */
-router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head'), async (req: Request, res: Response) => {
+router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head', 'BUHR'), async (req: Request, res: Response) => {
   try {
     if (!req.user) { res.status(401).json({ error: 'Not authenticated' }); return; }
 
@@ -65,7 +65,7 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head'),
     const roleTypeMap: Record<string, string[]> = {
       manager: ['Manager'],
       skip_manager: ['Skip_Manager'],
-      bu_head: ['BU_Head'],
+      bu_head: ['BU_Head', 'BUHR'],
     };
 
     const allowedRoles = roleTypeMap[overrideType];

@@ -14,6 +14,12 @@ function decisionVariant(decision: string) {
   return 'pending';
 }
 
+function levelBucket(level: string) {
+  if (level?.toUpperCase().includes('LX')) return 'LX';
+  if (level?.toUpperCase().includes('EX')) return 'EX';
+  return '—';
+}
+
 export default function SkipPage() {
   const { currentUser, workflowRecords, saveSkipDecision } = useStore();
   if (!currentUser?.isSkip) return null;
@@ -35,6 +41,7 @@ export default function SkipPage() {
       .filter((option): option is ManagerOption => !!option);
   }, [mgrIds, workflowRecords]);
   const [selectedManagerId, setSelectedManagerId] = useState('');
+  const [levelFilter, setLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
 
   useEffect(() => {
     if (!managerOptions.length) {
@@ -57,23 +64,39 @@ export default function SkipPage() {
 
       {managerOptions.length > 0 && (
         <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[18px]">
-          <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
-          <select
-            value={selectedManagerId}
-            onChange={e => setSelectedManagerId(e.target.value)}
-            className="w-full max-w-[360px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
-          >
-            {managerOptions.map(option => (
-              <option key={option.mgrId} value={option.mgrId}>
-                {capitalize(option.managerName)}
-              </option>
-            ))}
-          </select>
+          <div className="flex gap-3 flex-wrap">
+            <div>
+              <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
+              <select
+                value={selectedManagerId}
+                onChange={e => setSelectedManagerId(e.target.value)}
+                className="w-full min-w-[260px] max-w-[360px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+              >
+                {managerOptions.map(option => (
+                  <option key={option.mgrId} value={option.mgrId}>
+                    {capitalize(option.managerName)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Level</label>
+              <select
+                value={levelFilter}
+                onChange={e => setLevelFilter(e.target.value as 'All' | 'EX' | 'LX')}
+                className="w-[140px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+              >
+                <option value="All">All</option>
+                <option value="EX">EX</option>
+                <option value="LX">LX</option>
+              </select>
+            </div>
+          </div>
         </div>
       )}
 
       {selectedManager && (() => {
-        const teamRecords = [...selectedManager.teamRecords];
+        const teamRecords = [...selectedManager.teamRecords].filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
         const managerName = selectedManager.managerName;
         const teamReady = teamRecords.every(record => record.teamDecisionReady);
         const skipDone = teamRecords.filter(record => record.skipDecision).length;
