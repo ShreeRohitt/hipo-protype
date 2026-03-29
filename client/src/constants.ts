@@ -109,5 +109,4 @@ export const ROLE_BADGE_CLASS: Record<string, string> = {
 
 // ── HiPo Threshold ──
 
-export const HIPO_THRESHOLD_PCT = 0.25; // top 25% = HiPo
 export const WATCH_MIN_SCORE = 2.5;

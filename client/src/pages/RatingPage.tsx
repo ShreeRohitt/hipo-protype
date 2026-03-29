@@ -8,7 +8,7 @@ function isComplete(rating: any) {
 }
 
 export default function RatingPage() {
-  const { currentUser, ratings, workflowRecords, lockAll, saveMgrOverride, showToast } = useStore();
+  const { currentUser, ratings, workflowRecords, lockAll, saveMgrOverride, fetchInitialData, showToast } = useStore();
   if (!currentUser?.isManager) {
     return <EmptyState message="Not available for your role." />;
   }
@@ -31,10 +31,15 @@ export default function RatingPage() {
       .filter((record): record is NonNullable<typeof workflowRecords[string]> => !!record && record.managerDecision === 'Tie');
     const grouped: Record<string, typeof ties> = {};
     ties.forEach(record => {
-      if (!grouped[record.tenureGroup]) grouped[record.tenureGroup] = [];
-      grouped[record.tenureGroup].push(record);
+      const levelBucket = record.level?.toUpperCase().includes('LX') ? 'LX' : 'EX';
+      const key = `${record.tenureGroup}__${levelBucket}`;
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(record);
     });
-    return Object.entries(grouped).map(([tenureGroup, records]) => ({ tenureGroup, records }));
+    return Object.entries(grouped).map(([groupKey, records]) => {
+      const [tenureGroup, levelBucket] = groupKey.split('__');
+      return { groupKey, tenureGroup, levelBucket, records };
+    });
   }, [emps, workflowRecords]);
   const [tieSelections, setTieSelections] = useState<Record<string, string>>({});
   const [savingTies, setSavingTies] = useState(false);
@@ -47,8 +52,8 @@ export default function RatingPage() {
     setTieSelections(current => {
       const next = { ...current };
       for (const group of tieGroups) {
-        if (!next[group.tenureGroup] || !group.records.some(record => record.empId === next[group.tenureGroup])) {
-          next[group.tenureGroup] = '';
+        if (!next[group.groupKey] || !group.records.some(record => record.empId === next[group.groupKey])) {
+          next[group.groupKey] = '';
         }
       }
       return next;
@@ -57,8 +62,8 @@ export default function RatingPage() {
 
   const resolveTies = async () => {
     for (const group of tieGroups) {
-      if (!tieSelections[group.tenureGroup]) {
-        showToast(`Pick one HiPo for the ${group.tenureGroup} tie group.`, 'warn');
+      if (!tieSelections[group.groupKey]) {
+        showToast(`Pick one Top Potential for the ${group.levelBucket} ${group.tenureGroup} tie group.`, 'warn');
         return;
       }
     }
@@ -66,15 +71,17 @@ export default function RatingPage() {
     setSavingTies(true);
     try {
       for (const group of tieGroups) {
-        const selectedEmpId = tieSelections[group.tenureGroup];
+        const selectedEmpId = tieSelections[group.groupKey];
         for (const record of group.records) {
           const decision = record.empId === selectedEmpId ? 'HiPo' : 'Not HiPo';
           const justification = record.empId === selectedEmpId
-            ? `Manager tie-break selection for ${group.tenureGroup}`
-            : `Manager tie-break exclusion for ${group.tenureGroup}`;
+            ? `Manager tie-break selection recorded for ${group.levelBucket} ${group.tenureGroup} after final team lock and mandatory tie resolution.`
+            : `Manager tie-break exclusion recorded for ${group.levelBucket} ${group.tenureGroup} after final team lock and mandatory tie resolution.`;
           await saveMgrOverride(record.empId, decision, justification);
         }
       }
+      await fetchInitialData();
+      setTieSelections({});
       showToast('Tie-break selections saved.');
     } finally {
       setSavingTies(false);
@@ -135,21 +142,21 @@ export default function RatingPage() {
           <div className="w-full max-w-[720px] bg-white border border-[#e2e0d8] rounded-[22px] shadow-2xl p-6">
             <h3 className="text-[18px] font-semibold mb-2">Resolve Tie Before Moving Forward</h3>
             <p className="text-[13px] text-[#8a8880] mb-4">
-              One HiPo must be chosen for each tied tenure group before skip or BU Head review can continue.
+              One Top Potential must be chosen for each tied EX or LX group before skip or BU Head review can continue.
             </p>
 
             <div className="flex flex-col gap-4">
               {tieGroups.map(group => (
-                <div key={group.tenureGroup} className="border border-[#e2e0d8] rounded-[16px] p-4 bg-[#f8f7f4]">
-                  <div className="text-[14px] font-semibold mb-3">{group.tenureGroup}</div>
+                <div key={group.groupKey} className="border border-[#e2e0d8] rounded-[16px] p-4 bg-[#f8f7f4]">
+                  <div className="text-[14px] font-semibold mb-3">{group.levelBucket} · {group.tenureGroup}</div>
                   <div className="grid gap-2">
                     {group.records.map(record => (
                       <label key={record.empId} className="flex items-center gap-3 px-3 py-3 rounded-[12px] bg-white border border-[#e2e0d8] cursor-pointer">
                         <input
                           type="radio"
-                          name={`tie-${group.tenureGroup}`}
-                          checked={tieSelections[group.tenureGroup] === record.empId}
-                          onChange={() => setTieSelections(current => ({ ...current, [group.tenureGroup]: record.empId }))}
+                          name={`tie-${group.groupKey}`}
+                          checked={tieSelections[group.groupKey] === record.empId}
+                          onChange={() => setTieSelections(current => ({ ...current, [group.groupKey]: record.empId }))}
                         />
                         <div className="flex-1">
                           <div className="text-[13px] font-medium">{record.name}</div>

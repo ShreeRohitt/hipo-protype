@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import { Employee, Rating, Override, SystemDecision, EffectiveStatus, CompetencyKey } from './types';
-import { COMPETENCIES, HIPO_THRESHOLD_PCT, WATCH_MIN_SCORE } from './constants';
+import { COMPETENCIES } from './constants';
 
 // ── Calculate weighted score from a rating ──
 
@@ -35,6 +35,18 @@ export function getRatingValue(rating: Rating | undefined, key: CompetencyKey): 
 
 // ── System decision for a single employee within their tenure group ──
 
+function getLevelBucket(level: string | undefined | null): 'EX' | 'LX' | '' {
+  const normalized = String(level || '').trim().toUpperCase();
+  if (normalized.includes('EX')) return 'EX';
+  if (normalized.includes('LX')) return 'LX';
+  return '';
+}
+
+function getHipoThresholdPct(levelBucket: 'EX' | 'LX' | ''): number {
+  if (levelBucket === 'LX') return 0.6;
+  return 0.5;
+}
+
 export function systemDecision(
   empId: string,
   employees: Employee[],
@@ -46,10 +58,18 @@ export function systemDecision(
   const myRating = ratingsMap[empId];
   const myScore = calcScore(myRating);
   if (myScore === null) return 'Pending';
+  if (emp.tenureGroup === '0-3 years') {
+    return 'Developing';
+  }
 
-  // Rank only within the employee's manager team and tenure group.
+  const levelBucket = getLevelBucket(emp.level);
+
+  // Rank only within the employee's manager team, eligible tenure group, and level bucket.
   const group = employees.filter(
-    e => e.managerEmpId === emp.managerEmpId && e.tenureGroup === emp.tenureGroup
+    e =>
+      e.managerEmpId === emp.managerEmpId &&
+      e.tenureGroup !== '0-3 years' &&
+      getLevelBucket(e.level) === levelBucket
   );
   const scores = group
     .map(e => ({ id: e.empId, score: calcScore(ratingsMap[e.empId]) }))
@@ -58,17 +78,18 @@ export function systemDecision(
   if (scores.length === 0) return 'Pending';
 
   const sortedValues = scores.map(x => x.score).sort((a, b) => b - a);
-  const cutIndex = Math.ceil(sortedValues.length * HIPO_THRESHOLD_PCT) - 1;
+  const thresholdCount = Math.max(1, Math.ceil(sortedValues.length * getHipoThresholdPct(levelBucket)));
+  const cutIndex = thresholdCount - 1;
   const cutoffScore = sortedValues[cutIndex];
 
   const above = sortedValues.filter(s => s > cutoffScore).length;
   const atCutoff = sortedValues.filter(s => s === cutoffScore).length;
-  const isTie = atCutoff > 1 && above < Math.ceil(sortedValues.length * HIPO_THRESHOLD_PCT);
+  const isTie = atCutoff > 1 && above < thresholdCount;
 
   if (myScore > cutoffScore) return 'HiPo';
   if (myScore === cutoffScore && isTie) return 'Tie';
   if (myScore === cutoffScore) return 'HiPo';
-  return myScore >= WATCH_MIN_SCORE ? 'Watch' : 'Developing';
+  return 'Developing';
 }
 
 // ── Effective status after applying override hierarchy ──
@@ -93,7 +114,7 @@ export function effectiveStatus(
 
   // Manager override
   if (mgrOverrides[empId]) {
-    return mgrOverrides[empId].decision === 'HiPo' ? 'HiPo (Manager)' : 'Not HiPo (Manager)';
+    return mgrOverrides[empId].decision === 'HiPo' ? 'HiPo (Manager)' : 'Developing (Manager)';
   }
 
   // System decision
@@ -104,9 +125,8 @@ export function effectiveStatus(
 
 export function badgeClass(decision: string): string {
   if (decision.startsWith('HiPo')) return 'bg-teal-light text-teal-dark';
-  if (decision === 'Watch') return 'bg-amber-light text-amber-dark';
   if (decision === 'Tie') return 'bg-yellow-100 text-yellow-800 border border-yellow-400';
-  if (decision.includes('Not HiPo') || decision === 'Developing') return 'bg-gray-200 text-gray-600';
+  if (decision.includes('Not HiPo') || decision.startsWith('Developing') || decision === 'Developing') return 'bg-gray-200 text-gray-600';
   if (decision === 'HiPo' || decision === 'Confirmed') return 'bg-teal-light text-teal-dark';
   if (decision === 'Not HiPo' || decision === 'Rejected') return 'bg-red-light text-red-dark';
   return 'bg-gray-100 text-gray-500';
@@ -124,4 +144,10 @@ export function scoreRingClass(score: number): string {
 
 export function capitalize(s: string = ''): string {
   return s.split(' ').map(w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '').join(' ');
+}
+
+export function formatDecisionLabel(value: string = ''): string {
+  return value
+    .replace(/Not HiPo/g, 'Not Top Potential')
+    .replace(/HiPo/g, 'Top Potential');
 }

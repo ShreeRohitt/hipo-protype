@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useStore } from '../store';
-import { calcScore, systemDecision, capitalize } from '../scoring';
+import { calcScore, systemDecision, capitalize, formatDecisionLabel } from '../scoring';
 import Badge, { getStatusVariant } from '../components/Badge';
 
 export default function ResultsPage() {
@@ -34,7 +34,7 @@ export default function ResultsPage() {
             <div className="flex items-center gap-[10px] mb-[10px]">
               <h3 className="text-[15px] font-semibold">{g}</h3>
               <Badge variant="manager">{scored.length}/{list.length} rated</Badge>
-              <Badge variant="hipo">{hipos.length} HiPo</Badge>
+              <Badge variant="hipo">{hipos.length} Top Potential</Badge>
             </div>
 
             {sorted.map(e => {
@@ -62,7 +62,7 @@ export default function ResultsPage() {
                     </div>
                   )}
                   <div className="text-right">
-                    <Badge variant={getStatusVariant(eff)}>{eff}</Badge>
+                    <Badge variant={getStatusVariant(eff)}>{formatDecisionLabel(eff)}</Badge>
                     {ov && <div className="text-[10px] text-[#8a8880] mt-[2px]">Override by {capitalize(ov.byName || '')}</div>}
                     {sc !== null && r && (
                       <div className="text-[10px] text-[#8a8880] mt-[2px]">

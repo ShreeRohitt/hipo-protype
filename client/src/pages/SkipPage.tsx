@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { WorkflowRecord } from '../types';
-import { capitalize } from '../scoring';
+import { capitalize, formatDecisionLabel } from '../scoring';
 import Badge from '../components/Badge';
 
 function nid(v: unknown): string {
@@ -52,7 +52,7 @@ export default function SkipPage() {
     <div>
       <h2 className="text-[20px] font-bold mb-[6px]">Skip Manager - Optional Overrides</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
-        Review the full team for each mapped manager. Skip can retain, remove, or add HiPo nominations after the manager has locked the whole team and resolved tie cases, but nothing here is mandatory.
+        Review the full team for each mapped manager. Skip can retain, remove, or add Top Potential nominations after the manager has locked the whole team and resolved tie cases, but nothing here is mandatory.
       </p>
 
       {managerOptions.length > 0 && (
@@ -92,7 +92,7 @@ export default function SkipPage() {
                   className="ml-auto px-3 py-1.5 text-xs font-medium rounded-lg bg-[#3366CC] text-white hover:bg-[#2952a3]"
                   onClick={async () => {
                     for (const r of teamRecords.filter(rec => !rec.skipDecision)) {
-                      await saveSkipDecision(r.empId, r.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo', '');
+                          await saveSkipDecision(r.empId, r.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo', '');
                     }
                   }}
                 >
@@ -158,16 +158,16 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
             {record.empId} · {record.tenureGroup} · Score: {record.score?.toFixed(2) || '—'}
           </div>
         </div>
-          <Badge variant={decisionVariant(record.managerDecision)}>Manager: {record.managerDecision}</Badge>
+          <Badge variant={decisionVariant(record.managerDecision)}>Manager: {formatDecisionLabel(record.managerDecision)}</Badge>
           {record.skipDecision ? (
-            <Badge variant={decisionVariant(record.skipDecision)}>Skip: {record.skipDecision}</Badge>
+            <Badge variant={decisionVariant(record.skipDecision)}>Skip: {formatDecisionLabel(record.skipDecision)}</Badge>
           ) : (
             <span className="text-[11px] text-[#8a8880]">No skip override</span>
           )}
       </div>
 
       <div className="mt-[8px] text-[12px] text-[#5a5955]">
-        System decision: <strong>{record.systemDecision}</strong>
+        System decision: <strong>{formatDecisionLabel(record.systemDecision)}</strong>
       </div>
       {record.managerJustification && (
         <div className="mt-[6px] text-[12px] text-[#5a5955]">
@@ -197,7 +197,7 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
 
         {record.skipDecision && (
           <div className="mb-[7px] px-[14px] py-[10px] rounded-lg bg-[#EAF3DE] text-[#3B6D11] text-[13px] border border-[rgba(59,109,17,0.2)] flex items-center gap-2">
-            On record: <strong>{record.skipDecision}</strong>
+            On record: <strong>{formatDecisionLabel(record.skipDecision)}</strong>
             {record.skipJustification && ` — "${record.skipJustification}"`}
             <button
               onClick={() => removeSkipDecision(record.empId, record.skipOverrideId || undefined)}
@@ -217,8 +217,8 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
               disabled={!teamReady}
               className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] mb-[5px]"
             >
-              <option value="HiPo">Mark as HiPo</option>
-              <option value="Not HiPo">Mark as Not HiPo</option>
+              <option value="HiPo">Mark as Top Potential</option>
+              <option value="Not HiPo">Mark as Not Top Potential</option>
             </select>
             <textarea
               value={note}

@@ -108,7 +108,6 @@ export interface Override {
 
 export type SystemDecision =
   | 'HiPo'
-  | 'Watch'
   | 'Developing'
   | 'Tie'
   | 'Pending';
@@ -116,12 +115,11 @@ export type SystemDecision =
 export type EffectiveStatus =
   | 'HiPo'
   | 'HiPo (Manager)'
+  | 'Developing (Manager)'
   | 'HiPo (Skip Mgr)'
   | 'HiPo (BU Head)'
-  | 'Not HiPo (Manager)'
   | 'Not HiPo (Skip Mgr)'
   | 'Not HiPo (BU Head)'
-  | 'Watch'
   | 'Developing'
   | 'Tie'
   | 'Pending';
@@ -196,7 +194,6 @@ export interface OverridePayload {
 
 export type BadgeVariant =
   | 'hipo'
-  | 'watch'
   | 'developing'
   | 'tie'
   | 'pending'
@@ -240,18 +237,17 @@ export interface DashboardData {
   scoreBins: { label: string; count: number }[];
 }
 
-export type WorkflowSystemDecision = 'HiPo' | 'Watch' | 'Developing' | 'Tie' | 'Pending';
+export type WorkflowSystemDecision = 'HiPo' | 'Developing' | 'Tie' | 'Pending';
 export type WorkflowManagerDecision = 'HiPo' | 'Not HiPo' | 'Tie' | 'Pending';
 export type WorkflowFinalStatus =
   | 'HiPo'
   | 'HiPo (Manager)'
+  | 'Developing (Manager)'
   | 'HiPo (Skip Mgr)'
   | 'HiPo (BU Head)'
   | 'Not HiPo'
-  | 'Not HiPo (Manager)'
   | 'Not HiPo (Skip Mgr)'
   | 'Not HiPo (BU Head)'
-  | 'Watch'
   | 'Developing'
   | 'Tie'
   | 'Pending';

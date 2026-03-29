@@ -9,6 +9,12 @@ function escapeCsv(value: unknown): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
 
+function formatDecisionLabel(value: unknown): string {
+  return String(value ?? '')
+    .replace(/Not HiPo/g, 'Not Top Potential')
+    .replace(/HiPo/g, 'Top Potential');
+}
+
 router.get('/records', requireAuth, async (req: Request, res: Response) => {
   try {
     if (!req.user) {
@@ -73,21 +79,21 @@ router.get('/export.csv', requireAuth, async (req: Request, res: Response) => {
         record.align ?? '',
         record.anticipate ?? '',
         record.score ?? '',
-        record.systemDecision,
-        record.managerDecision,
+        formatDecisionLabel(record.systemDecision),
+        formatDecisionLabel(record.managerDecision),
         record.managerJustification,
-        record.skipDecision,
+        formatDecisionLabel(record.skipDecision),
         record.skipJustification,
-        record.buHeadDecision,
+        formatDecisionLabel(record.buHeadDecision),
         record.buHeadJustification,
-        record.finalStatus,
+        formatDecisionLabel(record.finalStatus),
         record.nextStage,
       ]),
     ];
 
     const csv = rows.map(row => row.map(escapeCsv).join(',')).join('\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="hipo_workflow_export.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="top_potential_workflow_export.csv"');
     res.send(csv);
   } catch (err: any) {
     console.error('GET /workflow/export.csv error:', err.message);
@@ -118,24 +124,24 @@ router.get('/export.xlsx', requireAuth, async (req: Request, res: Response) => {
       'ALIGN': r.align ?? '',
       'ANTICIPATE': r.anticipate ?? '',
       'Score': r.score ?? '',
-      'System Decision': r.systemDecision,
-      'Manager Decision': r.managerDecision,
+      'System Decision': formatDecisionLabel(r.systemDecision),
+      'Manager Decision': formatDecisionLabel(r.managerDecision),
       'Manager Justification': r.managerJustification,
-      'Skip Decision': r.skipDecision,
+      'Skip Decision': formatDecisionLabel(r.skipDecision),
       'Skip Justification': r.skipJustification,
-      'BU Head Decision': r.buHeadDecision,
+      'BU Head Decision': formatDecisionLabel(r.buHeadDecision),
       'BU Head Justification': r.buHeadJustification,
-      'Final Status': r.finalStatus,
+      'Final Status': formatDecisionLabel(r.finalStatus),
       'Next Stage': r.nextStage,
     }));
 
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'HiPo Workflow');
+    XLSX.utils.book_append_sheet(wb, ws, 'Top Potential Workflow');
     const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="hipo_workflow_export.xlsx"');
+    res.setHeader('Content-Disposition', 'attachment; filename="top_potential_workflow_export.xlsx"');
     res.send(Buffer.from(buf));
   } catch (err: any) {
     console.error('GET /workflow/export.xlsx error:', err.message);

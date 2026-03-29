@@ -127,15 +127,15 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head'),
 
     const normalizedJustification = String(justification ?? '').trim();
     if (overrideType !== 'skip_manager') {
-      if (normalizedJustification.length < 50) {
-        res.status(400).json({ error: 'Justification must be at least 50 characters' });
+      if (!normalizedJustification) {
+        res.status(400).json({ error: 'Justification is required' });
         return;
       }
     }
     if (overrideType === 'skip_manager') {
       const sameAsManager = workflowRecord.managerDecision === decision;
-      if (!sameAsManager && normalizedJustification.length < 50) {
-        res.status(400).json({ error: 'Justification must be at least 50 characters when changing the manager decision' });
+      if (!sameAsManager && !normalizedJustification) {
+        res.status(400).json({ error: 'Justification is required when changing the manager decision' });
         return;
       }
     }
@@ -167,21 +167,40 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head'),
     }
 
     // Audit
-    await query(
-      `INSERT INTO audit_log (action, by_emp_id, by_name, by_role, target_emp_id, target_emp_name, detail, original_decision, new_decision)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        `${overrideType} Override`,
-        req.user.empId,
-        req.user.name,
-        req.user.roles[0],
-        empId,
-        workflowRecord.name,
-        normalizedJustification || null,
-        originalDecision,
-        decision,
-      ]
-    );
+    try {
+      await query(
+        `INSERT INTO audit_log (action, by_emp_id, by_name, by_role, target_emp_id, target_emp_name, detail, original_decision, new_decision)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          `${overrideType} Override`,
+          req.user.empId,
+          req.user.name,
+          req.user.roles[0],
+          empId,
+          workflowRecord.name,
+          normalizedJustification || null,
+          originalDecision,
+          decision,
+        ]
+      );
+    } catch (auditErr: any) {
+      if (!/original_decision|new_decision/i.test(String(auditErr?.message || ''))) {
+        throw auditErr;
+      }
+      await query(
+        `INSERT INTO audit_log (action, by_emp_id, by_name, by_role, target_emp_id, target_emp_name, detail)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          `${overrideType} Override`,
+          req.user.empId,
+          req.user.name,
+          req.user.roles[0],
+          empId,
+          workflowRecord.name,
+          normalizedJustification || null,
+        ]
+      );
+    }
 
     res.json({
       id: r.id,

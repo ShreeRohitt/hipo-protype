@@ -1,18 +1,17 @@
 import { query } from '../db/connection.js';
 import type { AuthUser } from '../middleware/auth.js';
 
-export type SystemDecision = 'HiPo' | 'Watch' | 'Developing' | 'Tie' | 'Pending';
+export type SystemDecision = 'HiPo' | 'Developing' | 'Tie' | 'Pending';
 export type ManagerDecision = 'HiPo' | 'Not HiPo' | 'Tie' | 'Pending';
 export type FinalStatus =
   | 'HiPo'
   | 'HiPo (Manager)'
+  | 'Developing (Manager)'
   | 'HiPo (Skip Mgr)'
   | 'HiPo (BU Head)'
   | 'Not HiPo'
-  | 'Not HiPo (Manager)'
   | 'Not HiPo (Skip Mgr)'
   | 'Not HiPo (BU Head)'
-  | 'Watch'
   | 'Developing'
   | 'Tie'
   | 'Pending';
@@ -95,9 +94,6 @@ export interface WorkflowRecord {
   nextStage: 'Manager Rating' | 'Manager Decision' | 'Skip Review' | 'BU Head Review' | 'Final';
 }
 
-const HIPO_THRESHOLD_PCT = 0.25;
-const WATCH_MIN_SCORE = 2.5;
-
 function calcScore(rating?: RatingRow): number | null {
   if (!rating) return null;
   if (rating.act == null || rating.adapt == null || rating.align == null || rating.anticipate == null) {
@@ -112,29 +108,47 @@ function toDecisionScore(rating?: RatingRow): number | null {
   return calcScore(rating);
 }
 
+function getLevelBucket(level: string | null | undefined): 'EX' | 'LX' | '' {
+  const normalized = String(level || '').trim().toUpperCase();
+  if (normalized.includes('EX')) return 'EX';
+  if (normalized.includes('LX')) return 'LX';
+  return '';
+}
+
+function getHipoThresholdPct(levelBucket: 'EX' | 'LX' | ''): number {
+  if (levelBucket === 'LX') return 0.6;
+  return 0.5;
+}
+
 function getSystemDecision(emp: EmployeeRow, team: EmployeeRow[], ratingsByEmpId: Map<string, RatingRow>): SystemDecision {
   const myRating = ratingsByEmpId.get(emp.emp_id);
   const myScore = toDecisionScore(myRating);
   if (myScore == null) return 'Pending';
+  if (emp.tenure_group === '0-3 years') {
+    return 'Developing';
+  }
+
+  const levelBucket = getLevelBucket(emp.level);
 
   const groupScores = team
-    .filter(member => member.tenure_group === emp.tenure_group)
+    .filter(member => member.tenure_group !== '0-3 years' && getLevelBucket(member.level) === levelBucket)
     .map(member => toDecisionScore(ratingsByEmpId.get(member.emp_id)))
     .filter((score): score is number => score != null)
     .sort((a, b) => b - a);
 
   if (groupScores.length === 0) return 'Pending';
 
-  const cutIndex = Math.ceil(groupScores.length * HIPO_THRESHOLD_PCT) - 1;
+  const thresholdCount = Math.max(1, Math.ceil(groupScores.length * getHipoThresholdPct(levelBucket)));
+  const cutIndex = thresholdCount - 1;
   const cutoffScore = groupScores[Math.max(cutIndex, 0)];
   const above = groupScores.filter(score => score > cutoffScore).length;
   const atCutoff = groupScores.filter(score => score === cutoffScore).length;
-  const isTie = atCutoff > 1 && above < Math.ceil(groupScores.length * HIPO_THRESHOLD_PCT);
+  const isTie = atCutoff > 1 && above < thresholdCount;
 
   if (myScore > cutoffScore) return 'HiPo';
   if (myScore === cutoffScore && isTie) return 'Tie';
   if (myScore === cutoffScore) return 'HiPo';
-  return myScore >= WATCH_MIN_SCORE ? 'Watch' : 'Developing';
+  return 'Developing';
 }
 
 function getManagerDecision(
@@ -163,12 +177,11 @@ function getFinalStatus(
     return skipOverride.decision === 'HiPo' ? 'HiPo (Skip Mgr)' : 'Not HiPo (Skip Mgr)';
   }
   if (managerOverride) {
-    return managerOverride.decision === 'HiPo' ? 'HiPo (Manager)' : 'Not HiPo (Manager)';
+    return managerOverride.decision === 'HiPo' ? 'HiPo (Manager)' : 'Developing (Manager)';
   }
   if (managerDecision === 'Tie') return 'Tie';
   if (managerDecision === 'Pending') return 'Pending';
-  if (systemDecision === 'HiPo') return 'HiPo';
-  return systemDecision === 'Watch' ? 'Watch' : 'Developing';
+  return systemDecision === 'HiPo' ? 'HiPo' : 'Developing';
 }
 
 export async function buildWorkflowRecords(scopedIds: string[]): Promise<WorkflowRecord[]> {

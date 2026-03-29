@@ -1,7 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { capitalize } from '../scoring';
+import { capitalize, formatDecisionLabel } from '../scoring';
 import Badge from '../components/Badge';
+
+function getInheritedBuDecision(record: any): 'HiPo' | 'Not HiPo' {
+  if (record.skipDecision) {
+    return record.skipDecision === 'HiPo' ? 'HiPo' : 'Not HiPo';
+  }
+  return record.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo';
+}
+
+function formatBuHeadDecisionLabel(decision: string): string {
+  if (decision === 'HiPo') return 'Top Potential';
+  if (decision === 'Not HiPo') return 'Developing';
+  return formatDecisionLabel(decision);
+}
 
 export default function BuHeadPage() {
   const { currentUser, workflowRecords } = useStore();
@@ -31,8 +44,7 @@ export default function BuHeadPage() {
     }
   }, [managerNames, selectedManagerName]);
 
-  const readyForBu = shortlisted.filter(record => record.teamDecisionReady);
-  const finalised = shortlisted.filter(record => record.buHeadDecision);
+  const managerHipoCount = shortlisted.filter(record => record.managerDecision === 'HiPo').length;
 
   return (
     <div>
@@ -42,17 +54,15 @@ export default function BuHeadPage() {
       </p>
 
       <div className="flex items-center gap-[14px] mb-[18px]">
-        <div className="grid grid-cols-4 gap-[14px] flex-1">
+        <div className="grid grid-cols-2 gap-[14px] flex-1 max-w-[420px]">
           <StatCard value={`${scope.length}`} label="Employees in Scope" color="var(--purple)" />
-          <StatCard value={`${shortlisted.filter(record => record.managerDecision === 'HiPo').length}`} label="Manager HiPos" color="var(--teal)" />
-          <StatCard value={`${readyForBu.length}`} label="Ready for BU Head" color="var(--amber)" />
-          <StatCard value={`${finalised.length}`} label="BU Head Decisions" color="var(--coral)" />
+          <StatCard value={`${managerHipoCount}/${scope.length}`} label="Manager Top Potential" color="var(--teal)" />
         </div>
         <button
           onClick={() => setShowFinalOnly(!showFinalOnly)}
           className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${showFinalOnly ? 'bg-[#0F6E56] text-white border-[#0F6E56]' : 'bg-white text-[#3a3935] border-[#e2e0d8]'}`}
         >
-          {showFinalOnly ? 'Show All' : 'Final HiPo List'}
+          {showFinalOnly ? 'Show All' : 'Final Top Potential List'}
         </button>
       </div>
 
@@ -136,15 +146,17 @@ function BuRow({ empId }: { empId: string }) {
   const canAct = record.teamDecisionReady;
 
   const handleSave = () => {
-    if (!decision) {
-      showToast('Select a decision.', 'warn');
+    const effectiveDecision = decision || getInheritedBuDecision(record);
+    if (decision && !justification.trim()) {
+      showToast('Justification is required.', 'warn');
       return;
     }
-    if (justification.trim().length < 50) {
-      showToast('Justification must be at least 50 characters.', 'warn');
-      return;
-    }
-    saveBuOverride(record.empId, decision, justification.trim());
+    const effectiveJustification = decision
+      ? justification.trim()
+      : effectiveDecision === 'HiPo'
+        ? 'BU Head retained the current Top Potential recommendation.'
+        : 'BU Head retained the current Developing recommendation.';
+    saveBuOverride(record.empId, effectiveDecision, effectiveJustification);
   };
 
   return (
@@ -173,12 +185,12 @@ function BuRow({ empId }: { empId: string }) {
         {record.score !== null ? record.score.toFixed(2) : '—'}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant={record.systemDecision === 'HiPo' ? 'hipo' : record.systemDecision === 'Tie' ? 'tie' : record.systemDecision === 'Watch' ? 'watch' : record.systemDecision === 'Pending' ? 'pending' : 'developing'}>
-          {record.systemDecision}
+        <Badge variant={record.systemDecision === 'HiPo' ? 'hipo' : record.systemDecision === 'Tie' ? 'tie' : record.systemDecision === 'Pending' ? 'pending' : 'developing'}>
+          {formatDecisionLabel(record.systemDecision)}
         </Badge>
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant="override">{record.managerDecision}</Badge>
+        <Badge variant="override">{formatDecisionLabel(record.managerDecision)}</Badge>
         {record.managerJustification && (
           <div className="text-[10px] text-[#8a8880]">"{record.managerJustification.substring(0, 40)}..."</div>
         )}
@@ -187,14 +199,14 @@ function BuRow({ empId }: { empId: string }) {
         {!record.skipRequired ? (
           <span className="text-[11px] text-[#8a8880]">NA</span>
         ) : record.skipDecision ? (
-          <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge>
+          <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatDecisionLabel(record.skipDecision)}</Badge>
         ) : (
           <span className="text-[11px] text-[#8a8880]">No override</span>
         )}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant={record.finalStatus.startsWith('HiPo') ? 'hipo' : record.finalStatus === 'Watch' ? 'watch' : record.finalStatus === 'Pending' ? 'pending' : record.finalStatus === 'Tie' ? 'tie' : 'not-hipo'}>
-          {record.finalStatus}
+        <Badge variant={record.finalStatus.startsWith('HiPo') ? 'hipo' : record.finalStatus === 'Pending' ? 'pending' : record.finalStatus === 'Tie' ? 'tie' : 'not-hipo'}>
+          {formatDecisionLabel(record.finalStatus)}
         </Badge>
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
@@ -211,18 +223,18 @@ function BuRow({ empId }: { empId: string }) {
             className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] mb-[3px]"
           >
             <option value="">- No override -</option>
-            <option value="HiPo">Mark as HiPo</option>
-            <option value="Not HiPo">Remove from HiPo</option>
+            <option value="HiPo">Mark as Top Potential</option>
+            <option value="Not HiPo">Remove from Top Potential</option>
           </select>
           <textarea
             value={justification}
             onChange={e => setJustification(e.target.value)}
-            disabled={!canAct}
-            placeholder="Mandatory justification (min 50 characters)..."
+            disabled={!canAct || !decision}
+            placeholder={decision ? 'Justification required for override...' : 'Justification is only needed if you choose an override'}
             className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] min-h-[40px] resize-y"
           />
-          <div className={`text-[10px] mt-[2px] ${justification.trim().length < 50 ? 'text-[#854F0B]' : 'text-[#8a8880]'}`}>
-            {justification.trim().length}/50 characters
+          <div className={`text-[10px] mt-[2px] ${decision ? (justification.trim() ? 'text-[#8a8880]' : 'text-[#854F0B]') : 'text-[#8a8880]'}`}>
+            {decision ? (justification.trim() ? 'Justification added' : 'Justification required') : `Will retain ${formatBuHeadDecisionLabel(getInheritedBuDecision(record))}`}
           </div>
           <div className="flex gap-1 mt-[3px]">
             <button
@@ -230,7 +242,7 @@ function BuRow({ empId }: { empId: string }) {
               disabled={!canAct}
               className="px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-[#0F6E56] text-white hover:bg-[#085041] transition-all border-none cursor-pointer disabled:opacity-50"
             >
-              Save
+              {decision ? 'Save' : 'Save Current'}
             </button>
             {record.buHeadDecision && (
               <button

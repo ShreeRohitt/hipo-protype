@@ -1,15 +1,36 @@
 import React, { useMemo, useState } from 'react';
-import { api } from '../api';
 import { useStore } from '../store';
-import { capitalize } from '../scoring';
+import { capitalize, formatDecisionLabel } from '../scoring';
 import Badge from '../components/Badge';
 
 function finalVariant(status: string) {
   if (status.startsWith('HiPo')) return 'hipo';
-  if (status === 'Watch') return 'watch';
   if (status === 'Tie') return 'tie';
   if (status === 'Pending') return 'pending';
   return 'not-hipo';
+}
+
+function getSheetStatus(finalStatus: string): 'HiPo' | 'Developing' {
+  return finalStatus.startsWith('HiPo') ? 'HiPo' : 'Developing';
+}
+
+function formatBuHeadDecisionLabel(decision: string): string {
+  if (decision === 'HiPo') return 'Top Potential';
+  if (decision === 'Not HiPo') return 'Developing';
+  return formatDecisionLabel(decision);
+}
+
+function getSheetStage(record: any): 'Manager Level Rating Pending' | 'Skip Level Rating Pending' | 'BU Head Level Rating Pending' | 'Completed' {
+  if (!record.teamLocked || !record.teamDecisionReady) {
+    return 'Manager Level Rating Pending';
+  }
+  if (record.skipRequired && !record.skipDecision && !record.buHeadDecision) {
+    return 'Skip Level Rating Pending';
+  }
+  if (!record.buHeadDecision) {
+    return 'BU Head Level Rating Pending';
+  }
+  return 'Completed';
 }
 
 export default function CentralSheet() {
@@ -36,27 +57,14 @@ export default function CentralSheet() {
 
   const filtered = useMemo(() => {
     return scope.filter(record => {
+      const sheetStatus = getSheetStatus(record.finalStatus);
+      const sheetStage = getSheetStage(record);
       if (filterMgr && record.managerName !== filterMgr) return false;
-      if (filterStatus && record.finalStatus !== filterStatus) return false;
-      if (filterStage && record.nextStage !== filterStage) return false;
+      if (filterStatus && sheetStatus !== filterStatus) return false;
+      if (filterStage && sheetStage !== filterStage) return false;
       return true;
     });
   }, [scope, filterMgr, filterStatus, filterStage]);
-
-  const exportCsv = async () => {
-    try {
-      const csv = await api.downloadWorkflowExport();
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `hipo_workflow_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err: any) {
-      console.error(err);
-    }
-  };
 
   const exportXlsx = async () => {
     try {
@@ -67,7 +75,7 @@ export default function CentralSheet() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `hipo_workflow_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `top_potential_workflow_${new Date().toISOString().slice(0, 10)}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -82,20 +90,12 @@ export default function CentralSheet() {
           <h2 className="text-[20px] font-bold">Central Sheet</h2>
           <p className="text-[13px] text-[#8a8880] mt-[2px]">Workflow truth across manager, skip manager, BU Head, and final status</p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={exportCsv}
-            className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#534AB7] hover:text-[#534AB7] transition-all cursor-pointer"
-          >
-            Export CSV
-          </button>
-          <button
-            onClick={exportXlsx}
-            className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#0F6E56] hover:text-[#0F6E56] transition-all cursor-pointer"
-          >
-            Export Excel
-          </button>
-        </div>
+        <button
+          onClick={exportXlsx}
+          className="inline-flex items-center gap-[6px] px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-white text-[#5a5955] border border-[#d0cec5] hover:border-[#0F6E56] hover:text-[#0F6E56] transition-all cursor-pointer"
+        >
+          Export Excel
+        </button>
       </div>
 
       <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
@@ -105,14 +105,14 @@ export default function CentralSheet() {
             {managers.map(manager => <option key={manager} value={manager}>{capitalize(manager)}</option>)}
           </select>
           <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="w-[170px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
-            <option value="">All Final Statuses</option>
-            {['HiPo', 'HiPo (Manager)', 'HiPo (Skip Mgr)', 'HiPo (BU Head)', 'Watch', 'Developing', 'Tie', 'Pending', 'Not HiPo', 'Not HiPo (Manager)', 'Not HiPo (Skip Mgr)', 'Not HiPo (BU Head)'].map(status => (
-              <option key={status} value={status}>{status}</option>
+            <option value="">All Statuses</option>
+            {['HiPo', 'Developing'].map(status => (
+              <option key={status} value={status}>{formatDecisionLabel(status)}</option>
             ))}
           </select>
           <select value={filterStage} onChange={e => setFilterStage(e.target.value)} className="w-[180px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
-            <option value="">All Workflow Stages</option>
-            {['Manager Rating', 'Manager Decision', 'Skip Review', 'BU Head Review', 'Final'].map(stage => (
+            <option value="">All Stages</option>
+            {['Manager Level Rating Pending', 'Skip Level Rating Pending', 'BU Head Level Rating Pending', 'Completed'].map(stage => (
               <option key={stage} value={stage}>{stage}</option>
             ))}
           </select>
@@ -138,24 +138,24 @@ export default function CentralSheet() {
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).adapt ?? '—'}</td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).align ?? '—'}</td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).anticipate ?? '—'}</td>
-                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.systemDecision)}>{record.systemDecision}</Badge></td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.systemDecision)}>{formatDecisionLabel(record.systemDecision)}</Badge></td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
                     <Badge variant={record.managerDecision === 'HiPo' ? 'override' : record.managerDecision === 'Tie' ? 'tie' : record.managerDecision === 'Pending' ? 'pending' : 'not-hipo'}>
-                      {record.managerDecision}
+                      {formatDecisionLabel(record.managerDecision)}
                     </Badge>
                   </td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
                     {!record.skipRequired ? (
                       <span className="text-[11px] text-[#8a8880]">NA</span>
                     ) : record.skipDecision ? (
-                      <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.skipDecision}</Badge>
+                      <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatDecisionLabel(record.skipDecision)}</Badge>
                     ) : '—'}
                   </td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-                    {record.buHeadDecision ? <Badge variant={record.buHeadDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{record.buHeadDecision}</Badge> : '—'}
+                    {record.buHeadDecision ? <Badge variant={record.buHeadDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatBuHeadDecisionLabel(record.buHeadDecision)}</Badge> : '—'}
                   </td>
-                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.finalStatus)}>{record.finalStatus}</Badge></td>
-                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px] text-[#5a5955]">{record.nextStage}</td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(getSheetStatus(record.finalStatus))}>{formatDecisionLabel(getSheetStatus(record.finalStatus))}</Badge></td>
+                  <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px] text-[#5a5955]">{getSheetStage(record)}</td>
                 </tr>
               ))}
             </tbody>

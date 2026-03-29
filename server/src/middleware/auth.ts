@@ -112,10 +112,7 @@ export async function getScopedEmpIds(user: AuthUser): Promise<string[]> {
   }
 
   if (roles.includes('BUHR')) {
-    const result = await query(
-      'SELECT emp_id FROM employees WHERE sector = $1 OR business_unit = $1 OR business_unit = $2',
-      [user.sector, user.businessUnit]
-    );
+    const result = await query('SELECT emp_id FROM employees');
     empIds.push(...result.rows.map(r => r.emp_id));
   }
 

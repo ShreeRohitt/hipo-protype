@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useStore } from '../store';
-import { capitalize } from '../scoring';
+import { capitalize, formatDecisionLabel } from '../scoring';
 import Badge from '../components/Badge';
 
 const roleBadgeVariant: Record<string, string> = {
@@ -27,15 +27,15 @@ export default function OverrideLog() {
             onClick={() => {
               const headers = ['Time', 'User', 'Role', 'Action', 'Employee', 'Employee ID', 'Original Decision', 'New Decision', 'Detail'];
               const rows = [...auditLog].reverse().map(e => [
-                e.createdAt, e.byName || '', e.byRole || '', e.action,
-                e.targetEmpName || '', e.targetEmpId || '', e.originalDecision || '', e.newDecision || '', e.detail || '',
+                e.createdAt, e.byName || '', e.byRole || '', formatDecisionLabel(e.action),
+                e.targetEmpName || '', e.targetEmpId || '', formatDecisionLabel(e.originalDecision || ''), formatDecisionLabel(e.newDecision || ''), formatDecisionLabel(e.detail || ''),
               ]);
               const csv = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
               const blob = new Blob([csv], { type: 'text/csv' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `hipo_audit_log_${new Date().toISOString().slice(0, 10)}.csv`;
+              a.download = `top_potential_audit_log_${new Date().toISOString().slice(0, 10)}.csv`;
               a.click();
               URL.revokeObjectURL(url);
             }}
@@ -76,14 +76,14 @@ export default function OverrideLog() {
                       </Badge>
                     </td>
                     <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px]">
-                      {entry.action}
+                      {formatDecisionLabel(entry.action)}
                     </td>
                     <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px]">
                       {capitalize(entry.targetEmpName || '')}
                       <div className="text-[10px] text-[#8a8880]">{entry.targetEmpId}</div>
                     </td>
                     <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-[12px] max-w-[250px] break-words">
-                      {entry.detail}
+                      {formatDecisionLabel(entry.detail)}
                     </td>
                   </tr>
                 ))}

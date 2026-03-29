@@ -74,11 +74,14 @@ export default function Login() {
       <div className="w-full max-w-[460px] rounded-[24px] border border-[var(--border)] bg-white shadow-modal overflow-hidden">
         <div className="px-8 py-7 border-b border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f7fbff_100%)]">
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-[14px] bg-[var(--blue)] grid place-items-center text-white font-bold text-[14px] shadow-[0_12px_24px_rgba(37,99,235,0.18)]">
-              Hi
+            <div className="w-10 h-10 rounded-[14px] bg-[linear-gradient(135deg,#f8fbff_0%,#eef8f4_100%)] border border-[rgba(37,99,235,0.12)] shadow-[0_12px_24px_rgba(37,99,235,0.14)] grid place-items-center">
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+                <path d="M3.5 16L8.4 11.1L11.2 13.9L17.8 7.3" stroke="#2563eb" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M14.3 7.3H17.8V10.8" stroke="#0F6E56" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
             <div>
-              <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text)]">HiPo Identification System</h1>
+              <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text)]">Top Potential Identification System</h1>
               <p className="text-[12px] text-[var(--text3)]">Minimal access flow for role-based sign-in.</p>
             </div>
           </div>

@@ -7,7 +7,7 @@ interface NavSection {
 }
 
 export default function Sidebar() {
-  const { currentUser, activePage, setActivePage, ratings } = useStore();
+  const { currentUser, activePage, setActivePage, ratings, workflowRecords } = useStore();
   if (!currentUser) return null;
 
   const sections: NavSection[] = [];
@@ -26,17 +26,31 @@ export default function Sidebar() {
   if (currentUser.isSkip) {
     sections.push({
       title: 'Skip Review',
-      items: [
-        { id: 'skip', icon: '✓', label: 'Review & Overrides' },
-      ],
+      items: [{ id: 'skip', icon: '✓', label: 'Review & Overrides' }],
     });
   }
 
   if (currentUser.isBuHead) {
+    const buScopeIds = new Set((currentUser.buEmps || []).map(e => e.empId));
+    const buScopeRecords = Object.values(workflowRecords).filter(record => buScopeIds.has(record.empId));
+    const pendingBuManagerCount = [
+      ...new Set(
+        buScopeRecords
+          .filter(record => record.teamDecisionReady && !record.buHeadDecision)
+          .map(record => record.managerEmpId || record.managerName)
+          .filter(Boolean),
+      ),
+    ].length;
+
     sections.push({
       title: 'BU Actions',
       items: [
-        { id: 'buhead', icon: '◈', label: 'Override & Finalise' },
+        {
+          id: 'buhead',
+          icon: '◈',
+          label: 'Override & Finalise',
+          badge: pendingBuManagerCount || undefined,
+        },
       ],
     });
   }
@@ -55,17 +69,13 @@ export default function Sidebar() {
   if (currentUser.isBuHead || currentUser.isBuhr) {
     sections.push({
       title: 'Administration',
-      items: [
-        { id: 'admin', icon: '↑', label: 'Data Uploads' },
-      ],
+      items: [{ id: 'admin', icon: '↑', label: 'Data Uploads' }],
     });
   }
 
   sections.push({
     title: 'Reference',
-    items: [
-      { id: 'bars', icon: '?', label: 'BARS Scale' },
-    ],
+    items: [{ id: 'bars', icon: '?', label: 'BARS Scale' }],
   });
 
   return (
@@ -81,8 +91,11 @@ export default function Sidebar() {
               <div
                 key={item.id}
                 onClick={() => setActivePage(item.id)}
-                className={`flex items-center gap-2 py-[9px] px-3 cursor-pointer text-[13px] rounded-[12px] mx-2 my-[2px] transition-all
-                  ${isActive ? 'bg-[var(--blue-l)] text-[var(--blue-t)] font-medium border border-[rgba(37,99,235,0.14)]' : 'text-[var(--text2)] border border-transparent hover:bg-[var(--surface2)] hover:text-[var(--text)]'}`}
+                className={`flex items-center gap-2 py-[9px] px-3 cursor-pointer text-[13px] rounded-[12px] mx-2 my-[2px] transition-all ${
+                  isActive
+                    ? 'bg-[var(--blue-l)] text-[var(--blue-t)] font-medium border border-[rgba(37,99,235,0.14)]'
+                    : 'text-[var(--text2)] border border-transparent hover:bg-[var(--surface2)] hover:text-[var(--text)]'
+                }`}
               >
                 <span className="text-[13px] w-[16px] text-center flex-shrink-0">{item.icon}</span>
                 {item.label}

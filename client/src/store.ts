@@ -173,7 +173,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
             if (e.businessUnit === currentUser.businessUnit || e.sector === currentUser.businessUnit) buEmps.push(e);
           }
         }
-        if (currentUser.isBuhr && (e.sector === currentUser.sector || e.businessUnit === currentUser.sector || e.businessUnit === currentUser.businessUnit)) {
+        if (currentUser.isBuhr) {
           hrEmps.push(e);
         }
       }
@@ -314,10 +314,8 @@ export const useStore = create<HiPoStore>((set, get) => ({
 
   saveMgrOverride: async (empId, decision, justification) => {
     const { mgrOverrides, currentUser } = get();
-    if (!currentUser || !justification || justification.trim().length < 50) {
-      if (justification && justification.trim().length < 50) {
-        get().showToast('Justification must be at least 50 characters', 'warn');
-      }
+    if (!currentUser || !justification || !justification.trim()) {
+      get().showToast('Justification is required.', 'warn');
       return;
     }
     

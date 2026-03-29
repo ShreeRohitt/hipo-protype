@@ -81,10 +81,13 @@ export default function App() {
       <div className="h-[58px] bg-white/95 border-b border-[var(--border)] flex items-center px-6 gap-4 flex-shrink-0 backdrop-blur-sm">
         {/* Logo */}
         <div className="text-[15px] font-semibold tracking-[-0.01em] flex items-center gap-3">
-          <div className="w-8 h-8 bg-[#2563eb] rounded-[10px] grid place-items-center text-white text-[11px] font-bold shadow-[0_10px_20px_rgba(37,99,235,0.18)]">
-            Hi
+          <div className="w-8 h-8 rounded-[10px] bg-[linear-gradient(135deg,#f8fbff_0%,#eef8f4_100%)] border border-[rgba(37,99,235,0.12)] shadow-[0_10px_20px_rgba(37,99,235,0.12)] grid place-items-center">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M3 13.5L7.1 9.4L9.6 11.9L14.5 7" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M11.7 7H14.5V9.8" stroke="#0F6E56" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
-          HiPo Identification System
+          Top Potential Identification System
         </div>
 
         {/* Separator */}
