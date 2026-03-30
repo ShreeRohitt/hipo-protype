@@ -91,6 +91,7 @@ export default function RatingPage() {
   const [savingTies, setSavingTies] = useState(false);
   const [showTiePopup, setShowTiePopup] = useState(false);
   const [tiePopupDismissed, setTiePopupDismissed] = useState(false);
+  const [levelFilter, setLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
 
   useEffect(() => {
     if (!tieGroups.length) {
@@ -163,6 +164,21 @@ export default function RatingPage() {
         </div>
       </div>
 
+      <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[14px]">
+        <div>
+          <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Level</label>
+          <select
+            value={levelFilter}
+            onChange={e => setLevelFilter(e.target.value as 'All' | 'EX' | 'LX')}
+            className="w-[140px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]"
+          >
+            <option value="All">All</option>
+            <option value="EX">EX</option>
+            <option value="LX">LX</option>
+          </select>
+        </div>
+      </div>
+
       {thresholdWarnings.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
           {thresholdWarnings.map(item => (
@@ -189,7 +205,7 @@ export default function RatingPage() {
       )}
 
       {['0-3 years', '3+ years'].map(g => {
-        const list = groups[g];
+        const list = groups[g].filter(e => levelFilter === 'All' || getLevelBucket(e.level) === levelFilter);
         if (!list.length) return null;
         return (
           <div key={g} className="mb-5">

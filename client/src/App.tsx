@@ -31,8 +31,40 @@ const PAGE_MAP: Record<string, React.ComponentType> = {
   admin: AdminPage,
 };
 
+function getRoleInstruction(currentUser: ReturnType<typeof useStore.getState>['currentUser']) {
+  if (!currentUser) return null;
+
+  const hasManagerOnlyRole =
+    currentUser.isManager && !currentUser.isSkip && !currentUser.isBuHead && !currentUser.isBuhr;
+  const hasSkipRole = currentUser.isSkip;
+  const hasBuHeadRole = currentUser.isBuHead;
+  const hasBuhrRole = currentUser.isBuhr;
+
+  if (hasBuhrRole) {
+    return 'View the full organization in Dashboard and Central Sheet, and use Review & Finalize as a BU Head proxy when BU-level decisions need to be completed.';
+  }
+
+  if (hasBuHeadRole) {
+    return 'Review and finalize decisions for the full BU hierarchy under you, including managers under skip managers, and change inherited decisions only where a BU-level final call is needed.';
+  }
+
+  if (hasSkipRole && currentUser.isManager) {
+    return 'Rate your own employees on the four parameters, then use Review & Finalize to review and calibrate the decisions made by the managers mapped under you.';
+  }
+
+  if (hasSkipRole) {
+    return 'Use Review & Finalize to review manager decisions for the teams mapped under you, and change them only where calibration is needed.';
+  }
+
+  if (hasManagerOnlyRole) {
+    return 'Rate each employee across the four parameters, use hover on the scale to understand each level, and keep EX/LX Top Potential thresholds in mind before locking the team.';
+  }
+
+  return null;
+}
+
 export default function App() {
-  const { currentUser, activePage, logout, toast, isDataLoaded } = useStore();
+  const { currentUser, activePage, logout, toast, isDataLoaded, showRoleGuide, dismissRoleGuide } = useStore();
 
   // Restore session from JWT token on page load / refresh
   useEffect(() => {
@@ -61,6 +93,7 @@ export default function App() {
   }
 
   const PageComponent = PAGE_MAP[activePage] || RatingPage;
+  const roleInstruction = getRoleInstruction(currentUser);
 
   const primaryRole = currentUser.roles[0] || 'Manager';
   const roleColor = ROLE_COLORS[primaryRole] || ROLE_COLORS.Manager;
@@ -138,6 +171,30 @@ export default function App() {
           <PageComponent />
         </main>
       </div>
+
+      {showRoleGuide && roleInstruction && (
+        <div className="fixed inset-0 z-[9998] bg-[rgba(15,23,42,0.28)] backdrop-blur-[2px] grid place-items-center p-6">
+          <div className="w-full max-w-[520px] rounded-[24px] border border-[var(--border)] bg-white shadow-modal overflow-hidden">
+            <div className="px-7 py-6 border-b border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f7fbff_100%)]">
+              <div className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--text)]">Welcome, {capitalize(currentUser.name)}</div>
+              <div className="mt-1 text-[12px] text-[var(--text3)]">A quick guide for your current role in the process.</div>
+            </div>
+            <div className="px-7 py-6">
+              <div className="rounded-[18px] border border-[rgba(37,99,235,0.12)] bg-[var(--surface2)] px-5 py-4 text-[14px] leading-relaxed text-[var(--text2)]">
+                <span className="font-semibold text-[var(--blue-t)]">Your role guide:</span> {roleInstruction}
+              </div>
+              <div className="mt-5 flex justify-end">
+                <button
+                  onClick={dismissRoleGuide}
+                  className="inline-flex items-center justify-center py-[10px] px-5 rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all border-none cursor-pointer"
+                >
+                  Continue
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && (

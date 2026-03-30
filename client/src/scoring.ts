@@ -124,8 +124,8 @@ export function badgeClass(decision: string): string {
   if (decision.startsWith('HiPo')) return 'bg-teal-light text-teal-dark';
   if (decision === 'Tie') return 'bg-teal-light text-teal-dark';
   if (decision.includes('Not HiPo') || decision.startsWith('Developing') || decision === 'Developing') return 'bg-gray-200 text-gray-600';
-  if (decision === 'HiPo' || decision === 'Confirmed') return 'bg-teal-light text-teal-dark';
-  if (decision === 'Not HiPo' || decision === 'Rejected') return 'bg-red-light text-red-dark';
+  if (decision === 'HiPo') return 'bg-teal-light text-teal-dark';
+  if (decision === 'Not HiPo') return 'bg-red-light text-red-dark';
   return 'bg-gray-100 text-gray-500';
 }
 

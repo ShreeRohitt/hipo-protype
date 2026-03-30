@@ -50,6 +50,7 @@ interface HiPoStore {
   auditLog: AuditEntry[];
   activePage: string;
   isDataLoaded: boolean;
+  showRoleGuide: boolean;
 
   // UI state
   toast: Toast | null;
@@ -73,6 +74,7 @@ interface HiPoStore {
   removeBuOverride: (empId: string, id?: number) => Promise<void>;
   
   setActivePage: (page: string) => void;
+  dismissRoleGuide: () => void;
   showToast: (message: string, type?: 'info' | 'warn') => void;
   addAuditEntry: (action: string, targetEmpId: string, detail: string) => void;
 }
@@ -127,6 +129,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
   activePage: 'rating',
   toast: null,
   isDataLoaded: false,
+  showRoleGuide: false,
 
   login: (payload) => {
     // Map JWT payload to UserContext structure
@@ -161,7 +164,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
 
     const defaultPage = ctx.isManager ? 'rating' : ctx.isSkip ? 'skip' : (ctx.isBuHead || ctx.isBuhr) ? 'buhead' : 'dashboard';
 
-    set({ currentUser: ctx, activePage: defaultPage, isDataLoaded: false });
+    set({ currentUser: ctx, activePage: defaultPage, isDataLoaded: false, showRoleGuide: true });
     get().fetchInitialData();
   },
 
@@ -176,7 +179,8 @@ export const useStore = create<HiPoStore>((set, get) => ({
         skipOverrides: {},
         buOverrides: {},
         workflowRecords: {},
-        isDataLoaded: false
+        isDataLoaded: false,
+        showRoleGuide: false
     });
   },
 
@@ -434,6 +438,8 @@ export const useStore = create<HiPoStore>((set, get) => ({
   },
 
   setActivePage: (page) => set({ activePage: page }),
+
+  dismissRoleGuide: () => set({ showRoleGuide: false }),
 
   showToast: (message, type = 'info') => {
     const id = ++toastId;

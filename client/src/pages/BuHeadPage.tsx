@@ -252,7 +252,7 @@ function BuRow({ empId }: { empId: string }) {
 
   if (!record) return null;
 
-  const canAct = record.teamDecisionReady;
+  const canAct = record.teamDecisionReady && (!record.skipRequired || record.skipReviewComplete);
 
   const handleSave = () => {
     const effectiveDecision = decision || getInheritedBuDecision(record);
@@ -321,7 +321,7 @@ function BuRow({ empId }: { empId: string }) {
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
         {!canAct && (
           <div className="text-[11px] text-[#8a8880] mb-[4px]">
-            Awaiting manager lock
+            {record.skipRequired && !record.skipReviewComplete ? 'Awaiting skip review' : 'Awaiting manager lock'}
           </div>
         )}
         <div className="min-w-[210px]">

@@ -1,5 +1,6 @@
 import { query } from '../db/connection.js';
 import type { AuthUser } from '../middleware/auth.js';
+import { calcWeightedScore } from './scoring.js';
 
 export type SystemDecision = 'HiPo' | 'Developing' | 'Tie' | 'Pending';
 export type ManagerDecision = 'HiPo' | 'Not HiPo' | 'Tie' | 'Pending';
@@ -50,7 +51,7 @@ type OverrideRow = {
   override_type: 'manager' | 'skip_manager' | 'bu_head';
   by_emp_id: string;
   by_name: string | null;
-  decision: 'HiPo' | 'Not HiPo' | 'Confirmed' | 'Rejected';
+  decision: 'HiPo' | 'Not HiPo';
   justification: string;
   created_at: Date;
 };
@@ -94,18 +95,10 @@ export interface WorkflowRecord {
   nextStage: 'Manager Rating' | 'Manager Decision' | 'Skip Review' | 'BU Head Review' | 'Final';
 }
 
-function calcScore(rating?: RatingRow): number | null {
-  if (!rating) return null;
-  if (rating.act == null || rating.adapt == null || rating.align == null || rating.anticipate == null) {
-    return null;
-  }
-  return rating.act * 0.2 + rating.adapt * 0.3 + rating.align * 0.3 + rating.anticipate * 0.2;
-}
-
 function toDecisionScore(rating?: RatingRow): number | null {
   if (!rating) return null;
   if (rating.score != null) return Number(rating.score);
-  return calcScore(rating);
+  return calcWeightedScore(rating.act, rating.adapt, rating.align, rating.anticipate);
 }
 
 function getLevelBucket(level: string | null | undefined): 'EX' | 'LX' | '' {
@@ -259,13 +252,15 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
     const skipRequired = !!managerHasSkipReviewer.get(employee.manager_emp_id || '');
     const skipReviewComplete =
       !skipRequired ||
-      team.some(member => overridesByKey.has(`${member.emp_id}:skip_manager`));
+      team.every(member => overridesByKey.has(`${member.emp_id}:skip_manager`));
 
     let nextStage: WorkflowRecord['nextStage'] = 'Final';
     if (!teamLocked) {
       nextStage = 'Manager Rating';
     } else if (!teamDecisionReady) {
       nextStage = 'Manager Decision';
+    } else if (skipRequired && !skipReviewComplete && !buHeadOverride) {
+      nextStage = 'Skip Review';
     } else if (!buHeadOverride) {
       nextStage = 'BU Head Review';
     }

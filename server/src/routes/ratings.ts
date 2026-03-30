@@ -5,15 +5,9 @@
 import { Router, Request, Response } from 'express';
 import { requireAuth, requireRole, getScopedEmpIds } from '../middleware/auth.js';
 import { query } from '../db/connection.js';
+import { calcWeightedScore } from '../lib/scoring.js';
 
 const router = Router();
-
-// Weights for score calculation
-const WEIGHTS = { act: 0.20, adapt: 0.30, align: 0.30, anticipate: 0.20 };
-
-function calcScore(act: number, adapt: number, align: number, anticipate: number): number {
-  return Math.round((act * WEIGHTS.act + adapt * WEIGHTS.adapt + align * WEIGHTS.align + anticipate * WEIGHTS.anticipate) * 100) / 100;
-}
 
 /**
  * GET /api/ratings
@@ -129,10 +123,7 @@ router.post('/', requireAuth, requireRole('Manager'), async (req: Request, res: 
     }
 
     // Calculate score if all 4 competencies are provided
-    let score: number | null = null;
-    if (act != null && adapt != null && align != null && anticipate != null) {
-      score = calcScore(act, adapt, align, anticipate);
-    }
+    const score = calcWeightedScore(act, adapt, align, anticipate);
 
     // Upsert rating
     const result = await query(
@@ -208,7 +199,11 @@ router.post('/:empId/lock', requireAuth, requireRole('Manager'), async (req: Req
     }
 
     // Calculate final score
-    const score = calcScore(rating.act, rating.adapt, rating.align, rating.anticipate);
+    const score = calcWeightedScore(rating.act, rating.adapt, rating.align, rating.anticipate);
+    if (score == null) {
+      res.status(400).json({ error: 'All 4 competencies must be rated before locking' });
+      return;
+    }
 
     // Lock it
     await query(

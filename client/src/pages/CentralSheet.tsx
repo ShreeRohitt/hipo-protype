@@ -40,7 +40,7 @@ function getSheetStage(record: any): 'Manager Level Rating Pending' | 'Skip Leve
   if (!record.teamLocked || !record.teamDecisionReady) {
     return 'Manager Level Rating Pending';
   }
-  if (record.skipRequired && !record.skipDecision && !record.buHeadDecision) {
+  if (record.skipRequired && !record.skipReviewComplete && !record.buHeadDecision) {
     return 'Skip Level Rating Pending';
   }
   if (!record.buHeadDecision) {

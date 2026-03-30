@@ -61,6 +61,11 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head', 
       return;
     }
 
+    if (!['HiPo', 'Not HiPo'].includes(decision)) {
+      res.status(400).json({ error: 'Decision must be HiPo or Not HiPo' });
+      return;
+    }
+
     // Validate override type against user role
     const roleTypeMap: Record<string, string[]> = {
       manager: ['Manager'],
@@ -96,7 +101,7 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head', 
 
     if (overrideType === 'skip_manager') {
       if (!workflowRecord.teamDecisionReady) {
-        res.status(400).json({ error: 'Skip review opens only after the manager team is fully locked and all ties are resolved' });
+        res.status(400).json({ error: 'Skip review opens only after the manager team is fully locked' });
         return;
       }
       if (existingBuHead.rows.length > 0) {
@@ -107,7 +112,11 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head', 
 
     if (overrideType === 'bu_head') {
       if (!workflowRecord.teamDecisionReady) {
-        res.status(400).json({ error: 'BU Head review opens after the manager team is fully locked and all tie cases are resolved' });
+        res.status(400).json({ error: 'BU Head review opens after the manager team is fully locked' });
+        return;
+      }
+      if (workflowRecord.skipRequired && !workflowRecord.skipReviewComplete) {
+        res.status(400).json({ error: 'BU Head review opens only after skip review is complete for this team' });
         return;
       }
       // S10: If BU Head is also a Manager, they must lock their own team first

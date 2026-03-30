@@ -32,7 +32,7 @@ export default function Sidebar() {
     const pendingBuManagerCount = [
       ...new Set(
         buScopeRecords
-          .filter(record => record.teamDecisionReady && !record.buHeadDecision)
+          .filter(record => record.teamDecisionReady && (!record.skipRequired || record.skipReviewComplete) && !record.buHeadDecision)
           .map(record => record.managerEmpId || record.managerName)
           .filter(Boolean),
       ),
@@ -47,6 +47,7 @@ export default function Sidebar() {
   }
 
   if (myTeamItems.length) {
+    myTeamItems.push({ id: 'bars', icon: '☰', label: 'BARS Scale' });
     sections.push({
       title: 'My Team',
       items: myTeamItems,
@@ -70,11 +71,6 @@ export default function Sidebar() {
       items: [{ id: 'admin', icon: '↑', label: 'Data Uploads' }],
     });
   }
-
-  sections.push({
-    title: 'Reference',
-    items: [{ id: 'bars', icon: '?', label: 'BARS Scale' }],
-  });
 
   return (
     <aside className="w-[190px] bg-white/92 border-r border-[var(--border)] overflow-y-auto flex-shrink-0 backdrop-blur-sm">

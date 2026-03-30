@@ -9,7 +9,7 @@
 CREATE TYPE tenure_group AS ENUM ('0-3 years', '3+ years');
 CREATE TYPE role_name AS ENUM ('Manager', 'Skip_Manager', 'BU_Head', 'BUHR');
 CREATE TYPE override_type AS ENUM ('manager', 'skip_manager', 'bu_head');
-CREATE TYPE override_decision AS ENUM ('HiPo', 'Not HiPo', 'Confirmed', 'Rejected');
+CREATE TYPE override_decision AS ENUM ('HiPo', 'Not HiPo');
 
 -- ── Employees ──
 

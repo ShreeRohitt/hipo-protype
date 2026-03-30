@@ -91,7 +91,7 @@ export interface Rating {
 
 export type OverrideType = 'manager' | 'skip_manager' | 'bu_head';
 
-export type OverrideDecision = 'HiPo' | 'Not HiPo' | 'Confirmed' | 'Rejected';
+export type OverrideDecision = 'HiPo' | 'Not HiPo';
 
 export interface Override {
   id?: number;
