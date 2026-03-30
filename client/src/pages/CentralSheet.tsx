@@ -5,17 +5,33 @@ import Badge from '../components/Badge';
 
 function finalVariant(status: string) {
   if (status.startsWith('HiPo')) return 'hipo';
-  if (status === 'Tie') return 'tie';
+  if (status === 'Tie') return 'hipo';
   if (status === 'Pending') return 'pending';
+  if (status === 'Not Rated') return 'pending';
   return 'not-hipo';
 }
 
-function getSheetStatus(finalStatus: string): 'HiPo' | 'Developing' {
-  return finalStatus.startsWith('HiPo') ? 'HiPo' : 'Developing';
+function managerVariant(decision: string) {
+  if (decision === 'HiPo' || decision === 'Tie') return 'hipo';
+  if (decision === 'Pending') return 'pending';
+  return 'not-hipo';
+}
+
+function getSheetStatus(finalStatus: string): 'HiPo' | 'Developing' | 'Not Rated' {
+  if (finalStatus.startsWith('HiPo')) return 'HiPo';
+  if (finalStatus === 'Developing' || finalStatus === 'Developing (Manager)' || finalStatus === 'Not HiPo' || finalStatus === 'Not HiPo (Skip Mgr)' || finalStatus === 'Not HiPo (BU Head)') {
+    return 'Developing';
+  }
+  return 'Not Rated';
 }
 
 function formatBuHeadDecisionLabel(decision: string): string {
   if (decision === 'HiPo') return 'Top Potential';
+  if (decision === 'Not HiPo') return 'Developing';
+  return formatDecisionLabel(decision);
+}
+
+function formatReviewDecisionLabel(decision: string): string {
   if (decision === 'Not HiPo') return 'Developing';
   return formatDecisionLabel(decision);
 }
@@ -106,7 +122,7 @@ export default function CentralSheet() {
           </select>
           <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="w-[170px] px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px]">
             <option value="">All Statuses</option>
-            {['HiPo', 'Developing'].map(status => (
+            {['HiPo', 'Developing', 'Not Rated'].map(status => (
               <option key={status} value={status}>{formatDecisionLabel(status)}</option>
             ))}
           </select>
@@ -140,15 +156,15 @@ export default function CentralSheet() {
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8] text-center text-[13px]">{(record as any).anticipate ?? '—'}</td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]"><Badge variant={finalVariant(record.systemDecision)}>{formatDecisionLabel(record.systemDecision)}</Badge></td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-                    <Badge variant={record.managerDecision === 'HiPo' ? 'override' : record.managerDecision === 'Tie' ? 'tie' : record.managerDecision === 'Pending' ? 'pending' : 'not-hipo'}>
-                      {formatDecisionLabel(record.managerDecision)}
+                    <Badge variant={managerVariant(record.managerDecision)}>
+                      {formatReviewDecisionLabel(record.managerDecision)}
                     </Badge>
                   </td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
                     {!record.skipRequired ? (
                       <span className="text-[11px] text-[#8a8880]">NA</span>
                     ) : record.skipDecision ? (
-                      <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatDecisionLabel(record.skipDecision)}</Badge>
+                      <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatReviewDecisionLabel(record.skipDecision)}</Badge>
                     ) : '—'}
                   </td>
                   <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">

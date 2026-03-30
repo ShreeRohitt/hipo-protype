@@ -124,14 +124,11 @@ function getSystemDecision(emp: EmployeeRow, team: EmployeeRow[], ratingsByEmpId
   const myRating = ratingsByEmpId.get(emp.emp_id);
   const myScore = toDecisionScore(myRating);
   if (myScore == null) return 'Pending';
-  if (emp.tenure_group === '0-3 years') {
-    return 'Developing';
-  }
 
   const levelBucket = getLevelBucket(emp.level);
 
   const groupScores = team
-    .filter(member => member.tenure_group !== '0-3 years' && getLevelBucket(member.level) === levelBucket)
+    .filter(member => member.tenure_group === emp.tenure_group && getLevelBucket(member.level) === levelBucket)
     .map(member => toDecisionScore(ratingsByEmpId.get(member.emp_id)))
     .filter((score): score is number => score != null)
     .sort((a, b) => b - a);
@@ -257,12 +254,7 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
     const buHeadOverride = overridesByKey.get(`${employee.emp_id}:bu_head`);
     const managerDecision = getManagerDecision(systemDecision, managerOverride);
 
-    const teamDecisionReady =
-      teamLocked &&
-      team.every(member => getManagerDecision(
-        getSystemDecision(member, team, ratingsByEmpId),
-        overridesByKey.get(`${member.emp_id}:manager`)
-      ) !== 'Tie');
+    const teamDecisionReady = teamLocked;
 
     const skipRequired = !!managerHasSkipReviewer.get(employee.manager_emp_id || '');
     const skipReviewComplete =

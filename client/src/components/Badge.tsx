@@ -26,7 +26,7 @@ const variantClasses: Record<string, string> = {
 
 export function getStatusVariant(status: string): string {
   if (status.startsWith('HiPo')) return 'hipo';
-  if (status === 'Tie') return 'tie';
+  if (status === 'Tie') return 'hipo';
   if (status.includes('Not HiPo') || status.startsWith('Developing') || status === 'Developing') return 'developing';
   if (status === 'Confirmed') return 'confirmed';
   if (status === 'Rejected') return 'rejected';

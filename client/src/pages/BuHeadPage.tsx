@@ -16,10 +16,53 @@ function formatBuHeadDecisionLabel(decision: string): string {
   return formatDecisionLabel(decision);
 }
 
+function formatReviewDecisionLabel(decision: string): string {
+  if (decision === 'Not HiPo') return 'Developing';
+  return formatDecisionLabel(decision);
+}
+
+function managerDecisionVariant(decision: string) {
+  if (decision === 'HiPo' || decision === 'Tie') return 'hipo';
+  if (decision === 'Pending') return 'pending';
+  return 'not-hipo';
+}
+
 function levelBucket(level: string) {
   if (level?.toUpperCase().includes('LX')) return 'LX';
   if (level?.toUpperCase().includes('EX')) return 'EX';
   return '—';
+}
+
+function thresholdPct(level: 'EX' | 'LX') {
+  return level === 'LX' ? 0.6 : 0.5;
+}
+
+function getCurrentBuDecision(record: any) {
+  return record.buHeadDecision || record.skipDecision || record.managerDecision;
+}
+
+function getThresholdTile(records: any[], level: 'EX' | 'LX') {
+  const pools = (['0-3 years', '3+ years'] as const).map(tenureGroup => {
+    const eligible = records.filter(record => record.tenureGroup === tenureGroup && levelBucket(record.level) === level);
+    const allowed = eligible.length ? Math.max(1, Math.ceil(eligible.length * thresholdPct(level))) : 0;
+    const selected = eligible.filter(record => {
+      const currentDecision = getCurrentBuDecision(record);
+      return currentDecision === 'HiPo' || currentDecision === 'Tie';
+    }).length;
+    return {
+      tenureGroup,
+      total: eligible.length,
+      allowed,
+      selected,
+      overboard: allowed > 0 && selected > allowed,
+    };
+  }).filter(pool => pool.total > 0);
+  return {
+    level,
+    total: pools.reduce((sum, pool) => sum + pool.total, 0),
+    pools,
+    overboard: pools.some(pool => pool.overboard),
+  };
 }
 
 export default function BuHeadPage() {
@@ -31,13 +74,13 @@ export default function BuHeadPage() {
   const scope = Object.values(workflowRecords).filter(record =>
     reviewScope.some(employee => employee.empId === record.empId)
   );
-  const shortlisted = scope;
 
-  const byMgr: Record<string, typeof shortlisted> = {};
-  shortlisted.forEach(record => {
+  const byMgr: Record<string, typeof scope> = {};
+  scope.forEach(record => {
     if (!byMgr[record.managerName]) byMgr[record.managerName] = [];
     byMgr[record.managerName].push(record);
   });
+
   const managerNames = useMemo(() => Object.keys(byMgr).sort((a, b) => a.localeCompare(b)), [byMgr]);
   const [selectedManagerName, setSelectedManagerName] = useState('');
   const [levelFilter, setLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
@@ -52,19 +95,36 @@ export default function BuHeadPage() {
     }
   }, [managerNames, selectedManagerName]);
 
-  const managerHipoCount = shortlisted.filter(record => record.managerDecision === 'HiPo').length;
+  const pageExTile = getThresholdTile(scope, 'EX');
+  const pageLxTile = getThresholdTile(scope, 'LX');
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-[6px]">{currentUser.isBuhr ? 'BU HR Proxy Review' : 'BU Head - Final Review'}</h2>
+      <h2 className="text-[20px] font-bold mb-[6px]">{currentUser.isBuhr ? 'BU HR Proxy - Review & Finalize' : 'BU Head - Review & Finalize'}</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
         Review the full BU decision flow after manager and skip review. {currentUser.isBuhr ? 'BU HR can act as a proxy for BU Head when needed.' : 'BU Head becomes the last business approver before BUHR export.'}
       </p>
 
-      <div className="flex items-center gap-[14px] mb-[18px]">
-        <div className="grid grid-cols-2 gap-[14px] flex-1 max-w-[420px]">
-          <StatCard value={`${scope.length}`} label="Employees in Scope" color="var(--purple)" />
-          <StatCard value={`${managerHipoCount}/${scope.length}`} label="Manager Top Potential" color="var(--teal)" />
+      <div className="px-[14px] py-[10px] rounded-lg bg-[#EAF3DE] text-[#3B6D11] text-[13px] border border-[rgba(59,109,17,0.16)] mb-[14px] flex gap-2 items-start">
+        <span>i</span>
+        <div>
+          Choose a manager to review that team, check the manager and skip decisions, and either retain the current outcome or apply a final BU-level override. The top quota tiles show whether the overall BU scope is above the EX or LX threshold.
+        </div>
+      </div>
+
+      <div className="flex items-start gap-[14px] mb-[18px]">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-[14px] flex-1">
+          <StatCard value={`${scope.length}`} label="Employees in Scope" color="var(--purple)" detail="Entire BU review scope" />
+          {[pageExTile, pageLxTile].filter(tile => tile.total > 0).map(tile => (
+            <StatCard
+              key={`page-${tile.level}-quota`}
+              value={`${tile.pools.reduce((sum, pool) => sum + pool.selected, 0)}/${tile.pools.reduce((sum, pool) => sum + pool.allowed, 0)}`}
+              label={`${tile.level} Top Potential`}
+              detail={tile.pools.map(pool => `${pool.tenureGroup}: ${pool.selected}/${pool.allowed}`).join(' · ')}
+              color={tile.overboard ? '#854F0B' : 'var(--teal)'}
+              bgClass={tile.overboard ? 'bg-[#FAEEDA] border-[rgba(186,117,23,0.25)]' : 'bg-[#EAF3DE] border-[rgba(59,109,17,0.2)]'}
+            />
+          ))}
         </div>
         <button
           onClick={() => setShowFinalOnly(!showFinalOnly)}
@@ -108,13 +168,38 @@ export default function BuHeadPage() {
       )}
 
       {selectedManagerName && (() => {
-        const allRecords = (byMgr[selectedManagerName] || []).filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
-        const displayRecords = showFinalOnly ? allRecords.filter(r => r.finalStatus.startsWith('HiPo')) : allRecords;
+        const allRecords = byMgr[selectedManagerName] || [];
+        const filteredRecords = allRecords.filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
+        const displayRecords = showFinalOnly ? filteredRecords.filter(r => r.finalStatus.startsWith('HiPo')) : filteredRecords;
+        const managerExTile = getThresholdTile(allRecords, 'EX');
+        const managerLxTile = getThresholdTile(allRecords, 'LX');
+
         return (
           <div key={selectedManagerName} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-4">
             <div className="flex items-center justify-between mb-[14px]">
               <div className="text-[15px] font-semibold">{capitalize(selectedManagerName)}</div>
               <Badge variant="manager">{displayRecords.length} employees</Badge>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-[14px]">
+              {[managerExTile, managerLxTile].filter(tile => tile.total > 0).map(tile => (
+                <div
+                  key={`manager-${tile.level}`}
+                  className={`rounded-lg border p-4 ${tile.overboard ? 'bg-[#FAEEDA] border-[rgba(186,117,23,0.25)] text-[#854F0B]' : 'bg-[#EAF3DE] border-[rgba(59,109,17,0.2)] text-[#3B6D11]'}`}
+                >
+                  <div className="text-[12px] font-semibold uppercase tracking-wide mb-1">{tile.level} Manager Summary</div>
+                  <div className="flex flex-col gap-1 text-[12px]">
+                    {tile.pools.map(pool => (
+                      <div key={pool.tenureGroup}>
+                        <strong>{pool.tenureGroup}</strong>: {pool.selected}/{pool.allowed}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-[12px] mt-1">
+                    {tile.overboard ? 'This manager is above threshold in at least one tenure pool.' : 'This manager is within threshold across both tenure pools.'}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="overflow-x-auto">
@@ -137,7 +222,7 @@ export default function BuHeadPage() {
         );
       })()}
 
-      {shortlisted.length === 0 && (
+      {scope.length === 0 && (
         <div className="text-center py-12 text-[#8a8880]">
           <div className="text-[36px] mb-[10px]">Pending</div>
           <p>No manager shortlist is available in your BU scope.</p>
@@ -209,12 +294,12 @@ function BuRow({ empId }: { empId: string }) {
         {record.score !== null ? record.score.toFixed(2) : '—'}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant={record.systemDecision === 'HiPo' ? 'hipo' : record.systemDecision === 'Tie' ? 'tie' : record.systemDecision === 'Pending' ? 'pending' : 'developing'}>
+        <Badge variant={record.systemDecision === 'HiPo' || record.systemDecision === 'Tie' ? 'hipo' : record.systemDecision === 'Pending' ? 'pending' : 'developing'}>
           {formatDecisionLabel(record.systemDecision)}
         </Badge>
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant="override">{formatDecisionLabel(record.managerDecision)}</Badge>
+        <Badge variant={managerDecisionVariant(record.managerDecision)}>{formatReviewDecisionLabel(record.managerDecision)}</Badge>
         {record.managerJustification && (
           <div className="text-[10px] text-[#8a8880]">"{record.managerJustification.substring(0, 40)}..."</div>
         )}
@@ -223,20 +308,20 @@ function BuRow({ empId }: { empId: string }) {
         {!record.skipRequired ? (
           <span className="text-[11px] text-[#8a8880]">NA</span>
         ) : record.skipDecision ? (
-          <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatDecisionLabel(record.skipDecision)}</Badge>
+          <Badge variant={record.skipDecision === 'HiPo' ? 'confirmed' : 'rejected'}>{formatReviewDecisionLabel(record.skipDecision)}</Badge>
         ) : (
           <span className="text-[11px] text-[#8a8880]">No override</span>
         )}
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
-        <Badge variant={record.finalStatus.startsWith('HiPo') ? 'hipo' : record.finalStatus === 'Pending' ? 'pending' : record.finalStatus === 'Tie' ? 'tie' : 'not-hipo'}>
+        <Badge variant={record.finalStatus.startsWith('HiPo') || record.finalStatus === 'Tie' ? 'hipo' : record.finalStatus === 'Pending' ? 'pending' : 'not-hipo'}>
           {formatDecisionLabel(record.finalStatus)}
         </Badge>
       </td>
       <td className="px-[10px] py-[9px] border-b border-[#e2e0d8]">
         {!canAct && (
           <div className="text-[11px] text-[#8a8880] mb-[4px]">
-            Awaiting skip completion
+            Awaiting manager lock
           </div>
         )}
         <div className="min-w-[210px]">
@@ -284,11 +369,24 @@ function BuRow({ empId }: { empId: string }) {
   );
 }
 
-function StatCard({ value, label, color }: { value: string; label: string; color: string }) {
+function StatCard({
+  value,
+  label,
+  color,
+  detail,
+  bgClass = 'bg-white border-[#e2e0d8]',
+}: {
+  value: string;
+  label: string;
+  color: string;
+  detail?: string;
+  bgClass?: string;
+}) {
   return (
-    <div className="bg-white border border-[#e2e0d8] rounded-r p-4">
+    <div className={`border rounded-r p-4 ${bgClass}`}>
       <div className="text-[26px] font-bold leading-none" style={{ color }}>{value}</div>
       <div className="text-[11px] text-[#8a8880] mt-1">{label}</div>
+      {detail && <div className="text-[10px] text-[#8a8880] mt-1">{detail}</div>}
     </div>
   );
 }

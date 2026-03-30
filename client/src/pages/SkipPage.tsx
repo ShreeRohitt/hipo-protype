@@ -14,10 +14,47 @@ function decisionVariant(decision: string) {
   return 'pending';
 }
 
+function formatReviewDecisionLabel(decision: string): string {
+  if (decision === 'Not HiPo') return 'Developing';
+  return formatDecisionLabel(decision);
+}
+
 function levelBucket(level: string) {
   if (level?.toUpperCase().includes('LX')) return 'LX';
   if (level?.toUpperCase().includes('EX')) return 'EX';
   return '—';
+}
+
+function thresholdPct(level: 'EX' | 'LX') {
+  return level === 'LX' ? 0.6 : 0.5;
+}
+
+function getCurrentSkipDecision(record: WorkflowRecord) {
+  return record.skipDecision || record.managerDecision;
+}
+
+function getThresholdTile(records: WorkflowRecord[], level: 'EX' | 'LX') {
+  const pools = (['0-3 years', '3+ years'] as const).map(tenureGroup => {
+    const eligible = records.filter(record => record.tenureGroup === tenureGroup && levelBucket(record.level) === level);
+    const allowed = eligible.length ? Math.max(1, Math.ceil(eligible.length * thresholdPct(level))) : 0;
+    const selected = eligible.filter(record => {
+      const currentDecision = getCurrentSkipDecision(record);
+      return currentDecision === 'HiPo' || currentDecision === 'Tie';
+    }).length;
+    return {
+      tenureGroup,
+      total: eligible.length,
+      allowed,
+      selected,
+      overboard: allowed > 0 && selected > allowed,
+    };
+  }).filter(pool => pool.total > 0);
+  return {
+    level,
+    total: pools.reduce((sum, pool) => sum + pool.total, 0),
+    pools,
+    overboard: pools.some(pool => pool.overboard),
+  };
 }
 
 export default function SkipPage() {
@@ -40,6 +77,7 @@ export default function SkipPage() {
       })
       .filter((option): option is ManagerOption => !!option);
   }, [mgrIds, workflowRecords]);
+
   const [selectedManagerId, setSelectedManagerId] = useState('');
   const [levelFilter, setLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
 
@@ -54,13 +92,39 @@ export default function SkipPage() {
   }, [managerOptions, selectedManagerId]);
 
   const selectedManager = managerOptions.find(option => option.mgrId === selectedManagerId) || null;
+  const pageScopeRecords = useMemo(
+    () => managerOptions.flatMap(option => option.teamRecords).filter((record, index, arr) => arr.findIndex(item => item.empId === record.empId) === index),
+    [managerOptions]
+  );
+  const pageExTile = getThresholdTile(pageScopeRecords, 'EX');
+  const pageLxTile = getThresholdTile(pageScopeRecords, 'LX');
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-[6px]">Skip Manager - Optional Overrides</h2>
+      <h2 className="text-[20px] font-bold mb-[6px]">Skip Manager - Review & Finalize</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
-        Review the full team for each mapped manager. Skip can retain, remove, or add Top Potential nominations after the manager has locked the whole team and resolved tie cases, but nothing here is mandatory.
+        Review the full team for each mapped manager. Skip can retain, remove, or add Top Potential nominations after the manager has locked the whole team, but nothing here is mandatory.
       </p>
+
+      <div className="px-[14px] py-[10px] rounded-lg bg-[#E7F2FD] text-[#1F4E79] text-[13px] border border-[rgba(51,102,204,0.15)] mb-[14px] flex gap-2 items-start">
+        <span>i</span>
+        <div>
+          Choose a manager, review that team, and override only where needed. The top quota tiles show whether the overall skip scope is above the EX or LX threshold.
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-[18px]">
+        <StatCard value={`${pageScopeRecords.length}`} label="Employees in Scope" detail="All managers under skip review" tone="neutral" />
+        {[pageExTile, pageLxTile].filter(tile => tile.total > 0).map(tile => (
+          <StatCard
+            key={`page-${tile.level}-quota`}
+            value={`${tile.pools.reduce((sum, pool) => sum + pool.selected, 0)}/${tile.pools.reduce((sum, pool) => sum + pool.allowed, 0)}`}
+            label={`${tile.level} Top Potential`}
+            detail={tile.pools.map(pool => `${pool.tenureGroup}: ${pool.selected}/${pool.allowed}`).join(' · ')}
+            tone={tile.overboard ? 'warn' : 'ok'}
+          />
+        ))}
+      </div>
 
       {managerOptions.length > 0 && (
         <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[18px]">
@@ -96,11 +160,13 @@ export default function SkipPage() {
       )}
 
       {selectedManager && (() => {
-        const teamRecords = [...selectedManager.teamRecords].filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
+        const allTeamRecords = [...selectedManager.teamRecords];
+        const teamRecords = allTeamRecords.filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
         const managerName = selectedManager.managerName;
         const teamReady = teamRecords.every(record => record.teamDecisionReady);
         const skipDone = teamRecords.filter(record => record.skipDecision).length;
-
+        const managerExTile = getThresholdTile(allTeamRecords, 'EX');
+        const managerLxTile = getThresholdTile(allTeamRecords, 'LX');
         return (
           <div key={selectedManager.mgrId} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-[18px]">
             <div className="flex items-center justify-between mb-[14px]">
@@ -115,7 +181,7 @@ export default function SkipPage() {
                   className="ml-auto px-3 py-1.5 text-xs font-medium rounded-lg bg-[#3366CC] text-white hover:bg-[#2952a3]"
                   onClick={async () => {
                     for (const r of teamRecords.filter(rec => !rec.skipDecision)) {
-                          await saveSkipDecision(r.empId, r.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo', '');
+                      await saveSkipDecision(r.empId, r.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo', '');
                     }
                   }}
                 >
@@ -127,9 +193,30 @@ export default function SkipPage() {
               </Badge>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-[14px]">
+              {[managerExTile, managerLxTile].filter(tile => tile.total > 0).map(tile => (
+                <div
+                  key={`manager-${tile.level}`}
+                  className={`rounded-lg border p-4 ${tile.overboard ? 'bg-[#FAEEDA] border-[rgba(186,117,23,0.25)] text-[#854F0B]' : 'bg-[#EAF3DE] border-[rgba(59,109,17,0.2)] text-[#3B6D11]'}`}
+                >
+                  <div className="text-[12px] font-semibold uppercase tracking-wide mb-1">{tile.level} Manager Summary</div>
+                  <div className="flex flex-col gap-1 text-[12px]">
+                    {tile.pools.map(pool => (
+                      <div key={pool.tenureGroup}>
+                        <strong>{pool.tenureGroup}</strong>: {pool.selected}/{pool.allowed}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-[12px] mt-1">
+                    {tile.overboard ? 'This manager is above threshold in at least one tenure pool.' : 'This manager is within threshold across both tenure pools.'}
+                  </div>
+                </div>
+              ))}
+            </div>
+
             {!teamReady && (
               <div className="px-[14px] py-[10px] rounded-lg bg-[#FAEEDA] text-[#854F0B] text-[13px] border border-[rgba(186,117,23,0.2)] mb-[10px]">
-                Skip review opens only after the manager locks the full team and resolves every tie case.
+                Skip review opens only after the manager locks the full team.
               </div>
             )}
 
@@ -146,6 +233,33 @@ export default function SkipPage() {
           <p>No teams in your skip scope. Check Manages_Manager_IDs in access config.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+function StatCard({
+  value,
+  label,
+  detail,
+  tone,
+}: {
+  value: string;
+  label: string;
+  detail: string;
+  tone: 'neutral' | 'ok' | 'warn';
+}) {
+  const toneClass =
+    tone === 'warn'
+      ? 'bg-[#FAEEDA] border-[rgba(186,117,23,0.25)] text-[#854F0B]'
+      : tone === 'ok'
+        ? 'bg-[#EAF3DE] border-[rgba(59,109,17,0.2)] text-[#3B6D11]'
+        : 'bg-[#f8f7f4] border-[#e2e0d8] text-[#3a3935]';
+
+  return (
+    <div className={`rounded-lg border p-4 ${toneClass}`}>
+      <div className="text-[22px] font-bold leading-none">{value}</div>
+      <div className="text-[12px] font-semibold mt-1">{label}</div>
+      <div className="text-[11px] mt-1 opacity-80">{detail}</div>
     </div>
   );
 }
@@ -181,12 +295,12 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
             {record.empId} · {record.tenureGroup} · Score: {record.score?.toFixed(2) || '—'}
           </div>
         </div>
-          <Badge variant={decisionVariant(record.managerDecision)}>Manager: {formatDecisionLabel(record.managerDecision)}</Badge>
-          {record.skipDecision ? (
-            <Badge variant={decisionVariant(record.skipDecision)}>Skip: {formatDecisionLabel(record.skipDecision)}</Badge>
-          ) : (
-            <span className="text-[11px] text-[#8a8880]">No skip override</span>
-          )}
+        <Badge variant={decisionVariant(record.managerDecision)}>Manager: {formatReviewDecisionLabel(record.managerDecision)}</Badge>
+        {record.skipDecision ? (
+          <Badge variant={decisionVariant(record.skipDecision)}>Skip: {formatReviewDecisionLabel(record.skipDecision)}</Badge>
+        ) : (
+          <span className="text-[11px] text-[#8a8880]">No skip override</span>
+        )}
       </div>
 
       <div className="mt-[8px] text-[12px] text-[#5a5955]">
@@ -220,7 +334,7 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
 
         {record.skipDecision && (
           <div className="mb-[7px] px-[14px] py-[10px] rounded-lg bg-[#EAF3DE] text-[#3B6D11] text-[13px] border border-[rgba(59,109,17,0.2)] flex items-center gap-2">
-            On record: <strong>{formatDecisionLabel(record.skipDecision)}</strong>
+            On record: <strong>{formatReviewDecisionLabel(record.skipDecision)}</strong>
             {record.skipJustification && ` — "${record.skipJustification}"`}
             <button
               onClick={() => removeSkipDecision(record.empId, record.skipOverrideId || undefined)}

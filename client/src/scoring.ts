@@ -58,17 +58,14 @@ export function systemDecision(
   const myRating = ratingsMap[empId];
   const myScore = calcScore(myRating);
   if (myScore === null) return 'Pending';
-  if (emp.tenureGroup === '0-3 years') {
-    return 'Developing';
-  }
 
   const levelBucket = getLevelBucket(emp.level);
 
-  // Rank only within the employee's manager team, eligible tenure group, and level bucket.
+  // Rank only within the employee's manager team, tenure group, and level bucket.
   const group = employees.filter(
     e =>
       e.managerEmpId === emp.managerEmpId &&
-      e.tenureGroup !== '0-3 years' &&
+      e.tenureGroup === emp.tenureGroup &&
       getLevelBucket(e.level) === levelBucket
   );
   const scores = group
@@ -125,7 +122,7 @@ export function effectiveStatus(
 
 export function badgeClass(decision: string): string {
   if (decision.startsWith('HiPo')) return 'bg-teal-light text-teal-dark';
-  if (decision === 'Tie') return 'bg-yellow-100 text-yellow-800 border border-yellow-400';
+  if (decision === 'Tie') return 'bg-teal-light text-teal-dark';
   if (decision.includes('Not HiPo') || decision.startsWith('Developing') || decision === 'Developing') return 'bg-gray-200 text-gray-600';
   if (decision === 'HiPo' || decision === 'Confirmed') return 'bg-teal-light text-teal-dark';
   if (decision === 'Not HiPo' || decision === 'Rejected') return 'bg-red-light text-red-dark';
@@ -148,6 +145,7 @@ export function capitalize(s: string = ''): string {
 
 export function formatDecisionLabel(value: string = ''): string {
   return value
+    .replace(/Tie/g, 'HiPo')
     .replace(/Not HiPo/g, 'Not Top Potential')
     .replace(/HiPo/g, 'Top Potential');
 }

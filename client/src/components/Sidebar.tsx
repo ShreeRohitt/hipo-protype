@@ -11,23 +11,18 @@ export default function Sidebar() {
   if (!currentUser) return null;
 
   const sections: NavSection[] = [];
+  const myTeamItems: NavSection['items'] = [];
 
   if (currentUser.isManager) {
     const pendCount = (currentUser.myEmps || []).filter(e => !ratings[e.empId]?.locked).length;
-    sections.push({
-      title: 'My Team',
-      items: [
-        { id: 'rating', icon: '✎', label: 'Rate Employees', badge: pendCount || undefined },
-        { id: 'results', icon: '◆', label: 'My Results' },
-      ],
-    });
+    myTeamItems.push(
+      { id: 'rating', icon: '✎', label: 'Rate Employees', badge: pendCount || undefined },
+      { id: 'results', icon: '◆', label: 'My Results' },
+    );
   }
 
   if (currentUser.isSkip) {
-    sections.push({
-      title: 'Skip Review',
-      items: [{ id: 'skip', icon: '✓', label: 'Review & Overrides' }],
-    });
+    myTeamItems.push({ id: 'skip', icon: '✓', label: 'Review & Finalize' });
   }
 
   if (currentUser.isBuHead || currentUser.isBuhr) {
@@ -43,16 +38,18 @@ export default function Sidebar() {
       ),
     ].length;
 
+    myTeamItems.push({
+      id: 'buhead',
+      icon: '◈',
+      label: 'Review & Finalize',
+      badge: pendingBuManagerCount || undefined,
+    });
+  }
+
+  if (myTeamItems.length) {
     sections.push({
-      title: 'BU Actions',
-      items: [
-        {
-          id: 'buhead',
-          icon: '◈',
-          label: currentUser.isBuhr ? 'BU Proxy Actions' : 'Override & Finalise',
-          badge: pendingBuManagerCount || undefined,
-        },
-      ],
+      title: 'My Team',
+      items: myTeamItems,
     });
   }
 
