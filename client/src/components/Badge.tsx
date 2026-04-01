@@ -10,10 +10,10 @@ interface BadgeProps {
 
 const variantClasses: Record<string, string> = {
   hipo: 'bg-[#E1F5EE] text-[#085041]',
-  developing: 'bg-[#e2e0d8] text-[#5a5955]',
+  developing: 'bg-[#FAEEDA] text-[#854F0B]',
   tie: 'bg-[#fff3cd] text-[#856404] border border-[#ffc107]',
   pending: 'bg-[#e2e0d8] text-[#8a8880]',
-  'not-hipo': 'bg-[#e2e0d8] text-[#5a5955]',
+  'not-hipo': 'bg-[#FAEEDA] text-[#854F0B]',
   confirmed: 'bg-[#E1F5EE] text-[#085041]',
   rejected: 'bg-[#FCEBEB] text-[#791F1F]',
   override: 'bg-[#FAECE7] text-[#712B13]',

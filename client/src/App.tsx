@@ -1,5 +1,3 @@
-// App.tsx — Main app shell: Login or Topbar + Sidebar + Page content
-
 import React, { useEffect } from 'react';
 import { useStore } from './store';
 import Login from './components/Login';
@@ -8,7 +6,6 @@ import { capitalize } from './scoring';
 import { ROLE_COLORS } from './constants';
 import { jwtDecode } from 'jwt-decode';
 
-// Pages
 import RatingPage from './pages/RatingPage';
 import ResultsPage from './pages/ResultsPage';
 import SkipPage from './pages/SkipPage';
@@ -31,48 +28,104 @@ const PAGE_MAP: Record<string, React.ComponentType> = {
   admin: AdminPage,
 };
 
-function getRoleInstruction(currentUser: ReturnType<typeof useStore.getState>['currentUser']) {
+type WelcomeStep =
+  | { kind?: 'step'; text: string; sub: string }
+  | { kind: 'table'; title: string; rows: { label: string; value: string }[]; note?: string };
+
+const ROLE_CONTENT: Record<string, {
+  sub: string;
+  color: string;
+  bg: string;
+  steps: WelcomeStep[];
+  note: string;
+}> = {
+  Manager: {
+    sub: "Here's what you need to do in this cycle.",
+    color: '#534AB7',
+    bg: '#EEEDFE',
+    steps: [
+      { text: 'Assess your direct reportees', sub: 'ACT · ADAPT · ALIGN · ANTICIPATE — score each 1 to 4' },
+      { text: 'Lock your full team in one final step', sub: 'All employees must be rated before you can lock' },
+      { text: 'Resolve tie-breaks if you want to refine the shortlist', sub: 'Ties at the cutoff score can be manually broken to set a clearer pecking order' },
+      {
+        kind: 'table',
+        title: 'Top Potential Thresholds',
+        rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
+        note: 'Please keep Top Potential selections within the threshold where possible.',
+      },
+    ],
+    note: 'You can only see and rate your direct reports. Ratings cannot be changed once locked.',
+  },
+  Skip_Manager: {
+    sub: 'Rate your direct reportees and review your managers\' decisions before BU Head.',
+    color: '#0F6E56',
+    bg: '#E1F5EE',
+    steps: [
+      { text: 'Assess your direct reportees', sub: 'Complete your team assessment on the assessment tab.' },
+      { text: 'Review decisions made by managers reporting to you', sub: 'Select a manager from the dropdown to see their team' },
+      { text: 'Make changes as you see fit', sub: 'Add comments when you change a manager decision' },
+      {
+        kind: 'table',
+        title: 'Top Potential Thresholds',
+        rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
+        note: 'Please keep Top Potential selections within the threshold where possible.',
+      },
+    ],
+    note: '',
+  },
+  BU_Head: {
+    sub: 'Final review across your full business unit.',
+    color: '#854F0B',
+    bg: '#FAEEDA',
+    steps: [
+      { text: 'Assess your direct reportees', sub: 'Complete your own team rating cycle before moving into BU Head review if you manage a team' },
+      { text: 'Review decisions made by managers reporting to you', sub: 'Covers all managers and skip managers downstream' },
+      { text: 'Make changes as you see fit', sub: 'Add comments when you change an inherited decision' },
+      {
+        kind: 'table',
+        title: 'Top Potential Thresholds',
+        rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
+        note: 'Please keep Top Potential selections within the threshold where possible.',
+      },
+    ],
+    note: 'Your decisions are final and override all upstream decisions. All actions are audited.',
+  },
+  BUHR: {
+    sub: 'Full visibility and proxy review capability.',
+    color: '#185FA5',
+    bg: '#E6F1FB',
+    steps: [
+      { text: 'View the complete dataset across all BUs', sub: 'No scope restriction — you see every employee and every decision' },
+      { text: 'Use the Central Sheet for reporting and export', sub: 'Filter by manager, stage, or status — export to Excel anytime' },
+      { text: 'Make changes as you see fit', sub: 'Act as BU Head proxy and add comments when you change a decision' },
+      {
+        kind: 'table',
+        title: 'Top Potential Thresholds',
+        rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
+        note: 'Please keep Top Potential selections within the threshold where possible.',
+      },
+    ],
+    note: 'All your actions are logged in the audit trail. Proxy overrides are recorded under your name.',
+  },
+};
+
+function getWelcomeRole(currentUser: ReturnType<typeof useStore.getState>['currentUser']) {
   if (!currentUser) return null;
-
-  const hasManagerOnlyRole =
-    currentUser.isManager && !currentUser.isSkip && !currentUser.isBuHead && !currentUser.isBuhr;
-  const hasSkipRole = currentUser.isSkip;
-  const hasBuHeadRole = currentUser.isBuHead;
-  const hasBuhrRole = currentUser.isBuhr;
-
-  if (hasBuhrRole) {
-    return 'View the full organization in Dashboard and Central Sheet, and use Review & Finalize as a BU Head proxy when BU-level decisions need to be completed.';
-  }
-
-  if (hasBuHeadRole) {
-    return 'Review and finalize decisions for the full BU hierarchy under you, including managers under skip managers, and change inherited decisions only where a BU-level final call is needed.';
-  }
-
-  if (hasSkipRole && currentUser.isManager) {
-    return 'Rate your own employees on the four parameters, then use Review & Finalize to review and calibrate the decisions made by the managers mapped under you.';
-  }
-
-  if (hasSkipRole) {
-    return 'Use Review & Finalize to review manager decisions for the teams mapped under you, and change them only where calibration is needed.';
-  }
-
-  if (hasManagerOnlyRole) {
-    return 'Rate each employee across the four parameters, use hover on the scale to understand each level, and keep EX/LX Top Potential thresholds in mind before locking the team.';
-  }
-
+  if (currentUser.isBuhr) return 'BUHR';
+  if (currentUser.isBuHead) return 'BU_Head';
+  if (currentUser.isSkip) return 'Skip_Manager';
+  if (currentUser.isManager) return 'Manager';
   return null;
 }
 
 export default function App() {
   const { currentUser, activePage, logout, toast, isDataLoaded, showRoleGuide, dismissRoleGuide } = useStore();
 
-  // Restore session from JWT token on page load / refresh
   useEffect(() => {
     const token = localStorage.getItem('hipo_token');
     if (token && !useStore.getState().currentUser) {
       try {
         const decoded: any = jwtDecode(token);
-        // Check token hasn't expired
         if (decoded.exp && decoded.exp * 1000 > Date.now()) {
           useStore.getState().login(decoded);
         } else {
@@ -93,7 +146,8 @@ export default function App() {
   }
 
   const PageComponent = PAGE_MAP[activePage] || RatingPage;
-  const roleInstruction = getRoleInstruction(currentUser);
+  const welcomeRole = getWelcomeRole(currentUser);
+  const welcomeContent = welcomeRole ? ROLE_CONTENT[welcomeRole] : null;
 
   const primaryRole = currentUser.roles[0] || 'Manager';
   const roleColor = ROLE_COLORS[primaryRole] || ROLE_COLORS.Manager;
@@ -110,9 +164,7 @@ export default function App() {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
-      {/* Topbar */}
       <div className="h-[58px] bg-white/95 border-b border-[var(--border)] flex items-center px-6 gap-4 flex-shrink-0 backdrop-blur-sm">
-        {/* Logo */}
         <div className="text-[15px] font-semibold tracking-[-0.01em] flex items-center gap-3">
           <div className="w-8 h-8 rounded-[10px] bg-[linear-gradient(135deg,#f8fbff_0%,#eef8f4_100%)] border border-[rgba(37,99,235,0.12)] shadow-[0_10px_20px_rgba(37,99,235,0.12)] grid place-items-center">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -123,10 +175,8 @@ export default function App() {
           Top Potential Identification System
         </div>
 
-        {/* Separator */}
         <div className="w-px h-6 bg-[var(--border)]" />
 
-        {/* Role pills */}
         <div className="flex gap-1">
           {currentUser.roles.map(role => {
             const c = roleBadgeColors[role] || { bg: '#eef4fb', text: '#45617f' };
@@ -142,7 +192,6 @@ export default function App() {
           })}
         </div>
 
-        {/* User info (right side) */}
         <div className="flex items-center gap-2 ml-auto">
           <div
             className="w-7 h-7 rounded-full grid place-items-center text-[10px] font-bold flex-shrink-0"
@@ -164,7 +213,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* Shell: Sidebar + Main */}
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
         <main className="flex-1 overflow-y-auto p-6 md:p-8">
@@ -172,31 +220,84 @@ export default function App() {
         </main>
       </div>
 
-      {showRoleGuide && roleInstruction && (
-        <div className="fixed inset-0 z-[9998] bg-[rgba(15,23,42,0.28)] backdrop-blur-[2px] grid place-items-center p-6">
-          <div className="w-full max-w-[520px] rounded-[24px] border border-[var(--border)] bg-white shadow-modal overflow-hidden">
-            <div className="px-7 py-6 border-b border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f7fbff_100%)]">
-              <div className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--text)]">Welcome, {capitalize(currentUser.name)}</div>
-              <div className="mt-1 text-[12px] text-[var(--text3)]">A quick guide for your current role in the process.</div>
+      {showRoleGuide && welcomeContent && (
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center px-4" style={{ background: 'rgba(15,23,42,0.45)' }}>
+          <div className="w-full max-w-[480px] bg-white rounded-[16px] border border-[#e2e0d8] overflow-hidden">
+            <div className="px-5 pt-5 pb-4 border-b border-[#e2e0d8]">
+              <div className="text-[11px] font-medium tracking-widest mb-1" style={{ color: welcomeContent.color }}>
+                GETTING STARTED
+              </div>
+              <div className="text-[17px] font-medium text-[#1a1a18]">Welcome, {capitalize(currentUser.name)}</div>
+              <div className="text-[13px] text-[#8a8880] mt-[2px]">{welcomeContent.sub}</div>
             </div>
-            <div className="px-7 py-6">
-              <div className="rounded-[18px] border border-[rgba(37,99,235,0.12)] bg-[var(--surface2)] px-5 py-4 text-[14px] leading-relaxed text-[var(--text2)]">
-                <span className="font-semibold text-[var(--blue-t)]">Your role guide:</span> {roleInstruction}
-              </div>
-              <div className="mt-5 flex justify-end">
-                <button
-                  onClick={dismissRoleGuide}
-                  className="inline-flex items-center justify-center py-[10px] px-5 rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all border-none cursor-pointer"
+
+            <div className="px-5 pt-3">
+              {welcomeContent.steps.map((step, i) => (
+                <div key={i} className={`py-[10px] ${i < welcomeContent.steps.length - 1 ? 'border-b border-[#f0ede8]' : ''}`}>
+                  {step.kind === 'table' ? (
+                    <div className="flex gap-3">
+                      <div
+                        className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-medium flex-shrink-0 mt-[1px]"
+                        style={{ background: welcomeContent.bg, color: welcomeContent.color }}
+                      >
+                        {i + 1}
+                      </div>
+                      <div className="flex-1 rounded-[10px] border border-[#e8e3d8] overflow-hidden">
+                        <div className="px-3 py-2 text-[12px] font-semibold" style={{ background: welcomeContent.bg, color: welcomeContent.color }}>
+                          {step.title}
+                        </div>
+                        {step.rows.map(row => (
+                          <div key={row.label} className="flex items-center justify-between px-3 py-2 text-[12px] border-t border-[#f0ede8]">
+                            <span className="text-[#5a5955]">{row.label}</span>
+                            <span className="font-semibold text-[#1a1a18]">{row.value}</span>
+                          </div>
+                        ))}
+                        {step.note ? (
+                          <div className="px-3 py-2 text-[11px] text-[#8a8880] border-t border-[#f0ede8] bg-[#fbfaf7]">
+                            {step.note}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex gap-3">
+                      <div
+                        className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[11px] font-medium flex-shrink-0 mt-[1px]"
+                        style={{ background: welcomeContent.bg, color: welcomeContent.color }}
+                      >
+                        {i + 1}
+                      </div>
+                      <div>
+                        <div className="text-[13px] text-[#1a1a18] leading-snug">{step.text}</div>
+                        <div className="text-[12px] text-[#8a8880] mt-[2px]">{step.sub}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="px-5 pb-5 pt-3">
+              {welcomeContent.note ? (
+                <div
+                  className="text-[12px] rounded-[8px] px-3 py-[9px] mb-3 leading-relaxed"
+                  style={{ background: welcomeContent.bg, color: welcomeContent.color }}
                 >
-                  Continue
-                </button>
-              </div>
+                  {welcomeContent.note}
+                </div>
+              ) : null}
+              <button
+                onClick={dismissRoleGuide}
+                className="w-full py-[10px] rounded-[10px] text-[13px] font-medium text-white border-none cursor-pointer"
+                style={{ background: welcomeContent.color }}
+              >
+                Got it, let&apos;s go
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Toast */}
       {toast && (
         <div
           className="fixed bottom-5 right-5 text-white px-[18px] py-[10px] rounded-xl text-[13px] z-[9999] max-w-[320px] shadow-lg"

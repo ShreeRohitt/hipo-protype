@@ -16,8 +16,8 @@ export default function Sidebar() {
   if (currentUser.isManager) {
     const pendCount = (currentUser.myEmps || []).filter(e => !ratings[e.empId]?.locked).length;
     myTeamItems.push(
-      { id: 'rating', icon: '✎', label: 'Rate Employees', badge: pendCount || undefined },
-      { id: 'results', icon: '◆', label: 'My Results' },
+      { id: 'rating', icon: '✎', label: 'Assess Employees', badge: pendCount || undefined },
+      { id: 'results', icon: '◆', label: 'Assessment Summary' },
     );
   }
 

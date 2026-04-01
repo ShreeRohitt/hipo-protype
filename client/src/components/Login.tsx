@@ -5,33 +5,15 @@ import { api } from '../api';
 export default function Login() {
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [email, setEmail] = useState('');
-  const [emailMsg, setEmailMsg] = useState<{ text: string; type: string } | null>(null);
   const [otpInput, setOtpInput] = useState('');
-  const [otpMsg, setOtpMsg] = useState<{ text: string; type: string } | null>(null);
+  const [emailMsg, setEmailMsg] = useState('');
+  const [otpMsg, setOtpMsg] = useState('');
+  const [loading, setLoading] = useState(false);
   const [resendDisabled, setResendDisabled] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { login } = useStore();
-
-  const sendOTP = async () => {
-    setEmailMsg(null);
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail || !normalizedEmail.includes('@')) {
-      setEmailMsg({ text: 'Enter a valid email address.', type: 'err' });
-      return;
-    }
-
-    try {
-      await api.sendOtp(normalizedEmail);
-      setOtpInput('');
-      setOtpMsg(null);
-      setStep('otp');
-      startResendTimer();
-    } catch (err: any) {
-      setEmailMsg({ text: `Unable to send OTP: ${err.message}`, type: 'err' });
-    }
-  };
 
   const startResendTimer = () => {
     setResendDisabled(true);
@@ -48,135 +30,259 @@ export default function Login() {
     }, 1000);
   };
 
-  const verifyOTP = async () => {
-    setOtpMsg(null);
-    if (otpInput.trim().length < 6) {
-      setOtpMsg({ text: 'Enter the 6-digit OTP.', type: 'err' });
+  const sendOtp = async () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      setEmailMsg('Enter a valid email address.');
       return;
     }
 
+    setLoading(true);
+    setEmailMsg('');
+    try {
+      await api.sendOtp(normalizedEmail);
+      setOtpInput('');
+      setOtpMsg('');
+      setStep('otp');
+      startResendTimer();
+    } catch (err: any) {
+      setEmailMsg(err.message || 'Failed to send OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyOtp = async () => {
+    if (otpInput.trim().length < 6) {
+      setOtpMsg('Enter the 6-digit OTP.');
+      return;
+    }
+
+    setLoading(true);
+    setOtpMsg('');
     try {
       const res = await api.verifyOtp(email.trim().toLowerCase(), otpInput.trim());
       localStorage.setItem('hipo_token', res.token);
       login(res.user);
     } catch (err: any) {
-      setOtpMsg({ text: `Verification failed: ${err.message}`, type: 'err' });
+      setOtpMsg(err.message || 'Invalid OTP');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const alertClasses: Record<string, string> = {
-    err: 'bg-[var(--red-l)] text-[var(--red-t)] border border-[rgba(194,65,65,0.18)]',
-    info: 'bg-[var(--blue-l)] text-[var(--blue-t)] border border-[rgba(37,99,235,0.14)]',
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 py-10">
-      <div className="w-full max-w-[460px] rounded-[24px] border border-[var(--border)] bg-white shadow-modal overflow-hidden">
-        <div className="px-8 py-7 border-b border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f7fbff_100%)]">
-          <div className="flex items-center gap-3 mb-5">
-            <div className="w-10 h-10 rounded-[14px] bg-[linear-gradient(135deg,#f8fbff_0%,#eef8f4_100%)] border border-[rgba(37,99,235,0.12)] shadow-[0_12px_24px_rgba(37,99,235,0.14)] grid place-items-center">
-              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-                <path d="M3.5 16L8.4 11.1L11.2 13.9L17.8 7.3" stroke="#2563eb" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M14.3 7.3H17.8V10.8" stroke="#0F6E56" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--text)]">Top Potential Identification System</h1>
-              <p className="text-[12px] text-[var(--text3)]">Minimal access flow for role-based sign-in.</p>
-            </div>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: '#EEF2F8',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '32px 16px',
+      }}
+    >
+      <div
+        style={{
+          background: '#fff',
+          borderRadius: 20,
+          border: '0.5px solid rgba(0,0,0,0.07)',
+          padding: '40px 32px 32px',
+          width: '100%',
+          maxWidth: 380,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 11,
+              background: '#EEEDFE',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#534AB7"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+              <polyline points="16 7 22 7 22 13" />
+            </svg>
           </div>
 
-          <div className={`px-4 py-3 rounded-[16px] text-[13px] leading-relaxed ${alertClasses.info}`}>
-            Enter the work email registered in the access configuration. Admin uploads stay available after sign-in from the Data Uploads page.
+          <div style={{ fontSize: 19, fontWeight: 600, color: '#111' }}>
+            Top Potential Identification
+          </div>
+        </div>
+        <div style={{ paddingLeft: 44 }}>
+          <div style={{ fontSize: 13, color: '#999', lineHeight: 1.55 }}>
+            A structured talent review platform for identifying and calibrating
+            high-potential employees across your organisation.
           </div>
         </div>
 
-        <div className="px-8 py-7">
-          {step === 'email' && (
-            <div>
-              <div className="mb-4">
-                <label className="block text-[12px] font-medium text-[var(--text2)] mb-2">Work Email Address</label>
-                <input
-                  type="text"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && sendOTP()}
-                  placeholder="you@company.com"
-                  className="w-full px-4 py-[11px] border border-[var(--border2)] rounded-[14px] text-[14px] bg-white text-[var(--text)]"
-                />
-              </div>
+        <div style={{ height: '0.5px', background: '#f0ede8', margin: '20px 0' }} />
 
-              {emailMsg && (
-                <div className={`px-4 py-3 rounded-[14px] text-[13px] mb-3 ${alertClasses[emailMsg.type] || ''}`}>
-                  {emailMsg.text}
-                </div>
-              )}
-
-              <button
-                onClick={sendOTP}
-                className="w-full inline-flex items-center justify-center py-[11px] px-5 rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all border-none cursor-pointer"
-              >
-                Send OTP
-              </button>
+        {step === 'email' ? (
+          <>
+            <label style={{ fontSize: 12, fontWeight: 500, color: '#555', display: 'block', marginBottom: 7 }}>
+              Work email address
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && sendOtp()}
+              placeholder="you@company.com"
+              style={{
+                width: '100%',
+                height: 43,
+                border: '0.5px solid #ddd',
+                borderRadius: 10,
+                padding: '0 14px',
+                fontSize: 14,
+                color: '#111',
+                background: '#fafaf8',
+                outline: 'none',
+                boxSizing: 'border-box',
+              }}
+            />
+            <div style={{ fontSize: 12, color: '#bbb', marginTop: 6 }}>
+              Please enter your company provided email address.
             </div>
-          )}
 
-          {step === 'otp' && (
-            <div>
-              <div className="bg-[var(--surface2)] border border-[var(--border)] rounded-[16px] p-4 mb-4 text-center">
-                <p className="text-[12px] text-[var(--blue-t)]">A one-time password has been generated.</p>
-                <p className="text-[12px] text-[var(--text3)] mt-1">Check the terminal if mail delivery is disabled in local development.</p>
-              </div>
+            {emailMsg && (
+              <div style={{ fontSize: 12, color: '#c0392b', marginTop: 8 }}>{emailMsg}</div>
+            )}
 
-              <p className="text-[13px] text-[var(--text2)] mb-3">
-                Enter the OTP sent for <strong className="text-[var(--text)]">{email}</strong>.
-              </p>
-
-              <div className="mb-4">
-                <label className="block text-[12px] font-medium text-[var(--text2)] mb-2">One-Time Password</label>
-                <input
-                  type="text"
-                  value={otpInput}
-                  onChange={e => setOtpInput(e.target.value.replace(/\D/g, ''))}
-                  onKeyDown={e => e.key === 'Enter' && verifyOTP()}
-                  autoFocus
-                  placeholder="000000"
-                  maxLength={6}
-                  className="w-full px-4 py-[11px] border border-[var(--border2)] rounded-[14px] text-[22px] font-semibold text-center tracking-[0.42em] bg-white text-[var(--text)]"
-                />
-              </div>
-
-              {otpMsg && (
-                <div className={`px-4 py-3 rounded-[14px] text-[13px] mb-3 ${alertClasses[otpMsg.type] || ''}`}>
-                  {otpMsg.text}
-                </div>
-              )}
-
-              <button
-                onClick={verifyOTP}
-                className="w-full inline-flex items-center justify-center py-[11px] px-5 rounded-[14px] text-[13px] font-medium bg-[var(--blue)] text-white hover:bg-[var(--blue-t)] transition-all border-none cursor-pointer"
-              >
-                Verify and Sign In
-              </button>
-
-              <div className="flex justify-between mt-3">
-                <button
-                  onClick={() => setStep('email')}
-                  className="bg-transparent text-[var(--text3)] border-none text-[12px] p-1 cursor-pointer hover:text-[var(--blue)]"
-                >
-                  Change email
-                </button>
-                <button
-                  onClick={sendOTP}
-                  disabled={resendDisabled}
-                  className="bg-transparent text-[var(--text3)] border-none text-[12px] p-1 cursor-pointer hover:text-[var(--blue)] disabled:opacity-50"
-                >
-                  {resendDisabled ? `Resend (${resendTimer}s)` : 'Resend OTP'}
-                </button>
-              </div>
+            <button
+              onClick={sendOtp}
+              disabled={loading || !email.trim()}
+              style={{
+                width: '100%',
+                height: 43,
+                borderRadius: 10,
+                background: loading || !email.trim() ? '#c5c2e0' : '#534AB7',
+                color: '#fff',
+                border: 'none',
+                fontSize: 14,
+                fontWeight: 500,
+                cursor: loading || !email.trim() ? 'not-allowed' : 'pointer',
+                marginTop: 14,
+                transition: 'background 0.15s',
+              }}
+            >
+              {loading ? 'Sending...' : 'Send OTP'}
+            </button>
+          </>
+        ) : (
+          <>
+            <div style={{ fontSize: 13, color: '#777', marginBottom: 14 }}>
+              A 6-digit code was sent to <strong style={{ color: '#111' }}>{email}</strong>
             </div>
-          )}
-        </div>
+
+            <label style={{ fontSize: 12, fontWeight: 500, color: '#555', display: 'block', marginBottom: 7 }}>
+              One-time password
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otpInput}
+              onChange={e => setOtpInput(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={e => e.key === 'Enter' && verifyOtp()}
+              placeholder="000000"
+              style={{
+                width: '100%',
+                height: 43,
+                border: '0.5px solid #ddd',
+                borderRadius: 10,
+                padding: '0 14px',
+                fontSize: 20,
+                letterSpacing: '0.3em',
+                color: '#111',
+                background: '#fafaf8',
+                outline: 'none',
+                boxSizing: 'border-box',
+              }}
+            />
+
+            {otpMsg && (
+              <div style={{ fontSize: 12, color: '#c0392b', marginTop: 8 }}>{otpMsg}</div>
+            )}
+
+            <button
+              onClick={verifyOtp}
+              disabled={loading || otpInput.length < 6}
+              style={{
+                width: '100%',
+                height: 43,
+                borderRadius: 10,
+                background: loading || otpInput.length < 6 ? '#c5c2e0' : '#534AB7',
+                color: '#fff',
+                border: 'none',
+                fontSize: 14,
+                fontWeight: 500,
+                cursor: loading || otpInput.length < 6 ? 'not-allowed' : 'pointer',
+                marginTop: 14,
+                transition: 'background 0.15s',
+              }}
+            >
+              {loading ? 'Verifying...' : 'Verify & Sign in'}
+            </button>
+
+            <button
+              onClick={() => {
+                setStep('email');
+                setOtpInput('');
+                setOtpMsg('');
+              }}
+              style={{
+                width: '100%',
+                height: 36,
+                borderRadius: 10,
+                background: 'transparent',
+                color: '#999',
+                border: 'none',
+                fontSize: 13,
+                cursor: 'pointer',
+                marginTop: 8,
+              }}
+            >
+              Use a different email
+            </button>
+
+            <button
+              onClick={sendOtp}
+              disabled={loading || resendDisabled}
+              style={{
+                width: '100%',
+                height: 36,
+                borderRadius: 10,
+                background: 'transparent',
+                color: '#999',
+                border: 'none',
+                fontSize: 13,
+                cursor: loading || resendDisabled ? 'not-allowed' : 'pointer',
+                marginTop: 4,
+                opacity: loading || resendDisabled ? 0.5 : 1,
+              }}
+            >
+              {resendDisabled ? `Resend OTP (${resendTimer}s)` : 'Resend OTP'}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

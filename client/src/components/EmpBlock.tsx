@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Employee, CompetencyKey } from '../types';
 import { useStore } from '../store';
 import { COMPETENCIES, COMPETENCY_KEYS, BARS } from '../constants';
-import { calcScore, systemDecision, getRatingValue, formatDecisionLabel } from '../scoring';
+import { calcScore, systemDecision, getRatingValue, formatDecisionLabel, decisionScoreRingClass } from '../scoring';
 import Badge, { getStatusVariant } from './Badge';
 import { capitalize } from '../scoring';
 
@@ -39,6 +39,7 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
   const sys = systemDecision(employee.empId, pool, ratings);
   const ov = mgrOverrides[employee.empId];
   const workflow = workflowRecords[employee.empId];
+  const displayedDecision = ov ? ov.decision : sys;
   const levelLabel = employee.level?.toUpperCase().includes('LX')
     ? 'LX'
     : employee.level?.toUpperCase().includes('EX')
@@ -70,14 +71,7 @@ export default function EmpBlock({ employee, pool }: EmpBlockProps) {
     saveMgrOverride(employee.empId, ovDecision, ovJustification.trim());
   };
 
-  const scoreRingClass =
-    score !== null
-      ? score >= 3
-        ? 'border-[#0F6E56] bg-[#E1F5EE] text-[#085041]'
-        : score >= 2
-          ? 'border-[#BA7517] bg-[#FAEEDA] text-[#854F0B]'
-          : 'border-[#d0cec5] bg-[#e2e0d8] text-[#5a5955]'
-      : '';
+  const scoreRingClass = score !== null ? decisionScoreRingClass(displayedDecision) : '';
 
   /* ── Count how many competencies are rated ── */
   const ratedCount = COMPETENCY_KEYS.filter(k => getRatingValue(rating, k) !== null).length;

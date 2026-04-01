@@ -7,7 +7,7 @@ function getInheritedBuDecision(record: any): 'HiPo' | 'Not HiPo' {
   if (record.skipDecision) {
     return record.skipDecision === 'HiPo' ? 'HiPo' : 'Not HiPo';
   }
-  return record.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo';
+  return record.managerDecision === 'HiPo' || record.managerDecision === 'Tie' ? 'HiPo' : 'Not HiPo';
 }
 
 function formatBuHeadDecisionLabel(decision: string): string {
@@ -42,15 +42,18 @@ function getCurrentBuDecision(record: any) {
 }
 
 function getThresholdTile(records: any[], level: 'EX' | 'LX') {
-  const pools = (['0-3 years', '3+ years'] as const).map(tenureGroup => {
-    const eligible = records.filter(record => record.tenureGroup === tenureGroup && levelBucket(record.level) === level);
+  const poolLabels = level === 'LX' ? ['All LX employees'] : ['0-3 years', '3+ years'];
+  const pools = poolLabels.map(label => {
+    const eligible = records.filter(record =>
+      levelBucket(record.level) === level && (level === 'LX' || record.tenureGroup === label)
+    );
     const allowed = eligible.length ? Math.max(1, Math.ceil(eligible.length * thresholdPct(level))) : 0;
     const selected = eligible.filter(record => {
       const currentDecision = getCurrentBuDecision(record);
       return currentDecision === 'HiPo' || currentDecision === 'Tie';
     }).length;
     return {
-      tenureGroup,
+      label,
       total: eligible.length,
       allowed,
       selected,
@@ -120,7 +123,7 @@ export default function BuHeadPage() {
               key={`page-${tile.level}-quota`}
               value={`${tile.pools.reduce((sum, pool) => sum + pool.selected, 0)}/${tile.pools.reduce((sum, pool) => sum + pool.allowed, 0)}`}
               label={`${tile.level} Top Potential`}
-              detail={tile.pools.map(pool => `${pool.tenureGroup}: ${pool.selected}/${pool.allowed}`).join(' · ')}
+              detail={tile.level === 'LX' ? 'All LX employees' : tile.pools.map(pool => `${pool.label}: ${pool.selected}/${pool.allowed}`).join(' · ')}
               color={tile.overboard ? '#854F0B' : 'var(--teal)'}
               bgClass={tile.overboard ? 'bg-[#FAEEDA] border-[rgba(186,117,23,0.25)]' : 'bg-[#EAF3DE] border-[rgba(59,109,17,0.2)]'}
             />
@@ -189,14 +192,18 @@ export default function BuHeadPage() {
                 >
                   <div className="text-[12px] font-semibold uppercase tracking-wide mb-1">{tile.level} Manager Summary</div>
                   <div className="flex flex-col gap-1 text-[12px]">
-                    {tile.pools.map(pool => (
-                      <div key={pool.tenureGroup}>
-                        <strong>{pool.tenureGroup}</strong>: {pool.selected}/{pool.allowed}
-                      </div>
-                    ))}
+                    {tile.level === 'LX' ? (
+                      <div><strong>{tile.pools.reduce((sum, pool) => sum + pool.selected, 0)}/{tile.pools.reduce((sum, pool) => sum + pool.allowed, 0)}</strong></div>
+                    ) : (
+                      tile.pools.map(pool => (
+                        <div key={pool.label}>
+                          <strong>{pool.label}</strong>: {pool.selected}/{pool.allowed}
+                        </div>
+                      ))
+                    )}
                   </div>
                   <div className="text-[12px] mt-1">
-                    {tile.overboard ? 'This manager is above threshold in at least one tenure pool.' : 'This manager is within threshold across both tenure pools.'}
+                    {tile.overboard ? 'This manager is above threshold.' : 'This manager is within threshold.'}
                   </div>
                 </div>
               ))}

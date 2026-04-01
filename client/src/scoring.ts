@@ -47,6 +47,16 @@ function getHipoThresholdPct(levelBucket: 'EX' | 'LX' | ''): number {
   return 0.5;
 }
 
+function isSameThresholdPool(
+  candidate: Employee,
+  target: Employee,
+  levelBucket: 'EX' | 'LX' | ''
+): boolean {
+  if (getLevelBucket(candidate.level) !== levelBucket) return false;
+  if (levelBucket === 'LX') return true;
+  return candidate.tenureGroup === target.tenureGroup;
+}
+
 export function systemDecision(
   empId: string,
   employees: Employee[],
@@ -62,11 +72,11 @@ export function systemDecision(
   const levelBucket = getLevelBucket(emp.level);
 
   // Rank only within the employee's manager team, tenure group, and level bucket.
+  // LX is treated as a single pool, while EX remains tenure-banded.
   const group = employees.filter(
     e =>
       e.managerEmpId === emp.managerEmpId &&
-      e.tenureGroup === emp.tenureGroup &&
-      getLevelBucket(e.level) === levelBucket
+      isSameThresholdPool(e, emp, levelBucket)
   );
   const scores = group
     .map(e => ({ id: e.empId, score: calcScore(ratingsMap[e.empId]) }))
@@ -137,6 +147,16 @@ export function scoreRingClass(score: number): string {
   return 'border-border2 bg-gray-100 text-gray-500';
 }
 
+export function decisionScoreRingClass(decision: string): string {
+  if (decision.startsWith('HiPo') || decision === 'Tie') {
+    return 'border-[#0F6E56] bg-[#E1F5EE] text-[#085041]';
+  }
+  if (decision === 'Pending' || !decision) {
+    return 'border-[#d0cec5] bg-[#e2e0d8] text-[#5a5955]';
+  }
+  return 'border-[#BA7517] bg-[#FAEEDA] text-[#854F0B]';
+}
+
 // ── Capitalize helper ──
 
 export function capitalize(s: string = ''): string {
@@ -146,6 +166,6 @@ export function capitalize(s: string = ''): string {
 export function formatDecisionLabel(value: string = ''): string {
   return value
     .replace(/Tie/g, 'HiPo')
-    .replace(/Not HiPo/g, 'Not Top Potential')
+    .replace(/Not HiPo/g, 'Developing')
     .replace(/HiPo/g, 'Top Potential');
 }

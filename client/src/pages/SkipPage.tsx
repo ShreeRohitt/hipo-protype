@@ -4,6 +4,12 @@ import { WorkflowRecord } from '../types';
 import { capitalize, formatDecisionLabel } from '../scoring';
 import Badge from '../components/Badge';
 
+type ReviewDraft = {
+  keepManagerDecision: boolean;
+  decision: 'HiPo' | 'Not HiPo';
+  note: string;
+};
+
 function nid(v: unknown): string {
   return String(v == null ? '' : v).trim().replace(/\.0+$/, '').replace(/\s+/g, '');
 }
@@ -33,16 +39,23 @@ function getCurrentSkipDecision(record: WorkflowRecord) {
   return record.skipDecision || record.managerDecision;
 }
 
+function getManagerDecision(record: WorkflowRecord): 'HiPo' | 'Not HiPo' {
+  return record.managerDecision === 'HiPo' || record.managerDecision === 'Tie' ? 'HiPo' : 'Not HiPo';
+}
+
 function getThresholdTile(records: WorkflowRecord[], level: 'EX' | 'LX') {
-  const pools = (['0-3 years', '3+ years'] as const).map(tenureGroup => {
-    const eligible = records.filter(record => record.tenureGroup === tenureGroup && levelBucket(record.level) === level);
+  const poolLabels = level === 'LX' ? ['All LX employees'] : ['0-3 years', '3+ years'];
+  const pools = poolLabels.map(label => {
+    const eligible = records.filter(record =>
+      levelBucket(record.level) === level && (level === 'LX' || record.tenureGroup === label)
+    );
     const allowed = eligible.length ? Math.max(1, Math.ceil(eligible.length * thresholdPct(level))) : 0;
     const selected = eligible.filter(record => {
       const currentDecision = getCurrentSkipDecision(record);
       return currentDecision === 'HiPo' || currentDecision === 'Tie';
     }).length;
     return {
-      tenureGroup,
+      label,
       total: eligible.length,
       allowed,
       selected,
@@ -57,8 +70,24 @@ function getThresholdTile(records: WorkflowRecord[], level: 'EX' | 'LX') {
   };
 }
 
+function buildDraft(record: WorkflowRecord): ReviewDraft {
+  const managerDecision = getManagerDecision(record);
+  if (record.skipDecision) {
+    return {
+      keepManagerDecision: record.skipDecision === managerDecision,
+      decision: record.skipDecision,
+      note: record.skipJustification || '',
+    };
+  }
+  return {
+    keepManagerDecision: true,
+    decision: managerDecision,
+    note: '',
+  };
+}
+
 export default function SkipPage() {
-  const { currentUser, workflowRecords, saveSkipDecision } = useStore();
+  const { currentUser, workflowRecords, saveSkipDecision, showToast } = useStore();
   if (!currentUser?.isSkip) return null;
 
   const mgrIds = currentUser.mgrIds || [];
@@ -80,6 +109,8 @@ export default function SkipPage() {
 
   const [selectedManagerId, setSelectedManagerId] = useState('');
   const [levelFilter, setLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
+  const [reviewDrafts, setReviewDrafts] = useState<Record<string, ReviewDraft>>({});
+  const [savingTeam, setSavingTeam] = useState(false);
 
   useEffect(() => {
     if (!managerOptions.length) {
@@ -92,6 +123,19 @@ export default function SkipPage() {
   }, [managerOptions, selectedManagerId]);
 
   const selectedManager = managerOptions.find(option => option.mgrId === selectedManagerId) || null;
+
+  useEffect(() => {
+    if (!selectedManager) {
+      setReviewDrafts({});
+      return;
+    }
+    const nextDrafts: Record<string, ReviewDraft> = {};
+    for (const record of selectedManager.teamRecords) {
+      nextDrafts[record.empId] = buildDraft(record);
+    }
+    setReviewDrafts(nextDrafts);
+  }, [selectedManager]);
+
   const pageScopeRecords = useMemo(
     () => managerOptions.flatMap(option => option.teamRecords).filter((record, index, arr) => arr.findIndex(item => item.empId === record.empId) === index),
     [managerOptions]
@@ -99,17 +143,58 @@ export default function SkipPage() {
   const pageExTile = getThresholdTile(pageScopeRecords, 'EX');
   const pageLxTile = getThresholdTile(pageScopeRecords, 'LX');
 
+  const updateDraft = (empId: string, updater: (draft: ReviewDraft) => ReviewDraft) => {
+    setReviewDrafts(current => ({
+      ...current,
+      [empId]: updater(current[empId]),
+    }));
+  };
+
+  const saveSelectedManagerTeam = async () => {
+    if (!selectedManager) return;
+    const allTeamRecords = selectedManager.teamRecords;
+    const teamReady = allTeamRecords.every(record => record.teamDecisionReady);
+    if (!teamReady) {
+      showToast('Skip review opens only after the manager locks the full team.', 'warn');
+      return;
+    }
+
+    for (const record of allTeamRecords) {
+      const draft = reviewDrafts[record.empId] || buildDraft(record);
+      const managerDecision = getManagerDecision(record);
+      const effectiveDecision = draft.keepManagerDecision ? managerDecision : draft.decision;
+      const changesManagerDecision = effectiveDecision !== managerDecision;
+      if (changesManagerDecision && !draft.note.trim()) {
+        showToast(`Justification is required when changing ${capitalize(record.name)}'s manager decision.`, 'warn');
+        return;
+      }
+    }
+
+    setSavingTeam(true);
+    try {
+      for (const record of allTeamRecords) {
+        const draft = reviewDrafts[record.empId] || buildDraft(record);
+        const managerDecision = getManagerDecision(record);
+        const effectiveDecision = draft.keepManagerDecision ? managerDecision : draft.decision;
+        await saveSkipDecision(record.empId, effectiveDecision, draft.keepManagerDecision ? '' : draft.note);
+      }
+      showToast(`Saved skip review for ${capitalize(selectedManager.managerName)}'s team.`);
+    } finally {
+      setSavingTeam(false);
+    }
+  };
+
   return (
     <div>
       <h2 className="text-[20px] font-bold mb-[6px]">Skip Manager - Review & Finalize</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
-        Review the full team for each mapped manager. Skip can retain, remove, or add Top Potential nominations after the manager has locked the whole team, but nothing here is mandatory.
+        Review the full team for each mapped manager. Keep the manager decision where it is right, and only untick to override where calibration is needed.
       </p>
 
       <div className="px-[14px] py-[10px] rounded-lg bg-[#E7F2FD] text-[#1F4E79] text-[13px] border border-[rgba(51,102,204,0.15)] mb-[14px] flex gap-2 items-start">
         <span>i</span>
         <div>
-          Choose a manager, review that team, and override only where needed. The top quota tiles show whether the overall skip scope is above the EX or LX threshold.
+          Choose a manager, review that team, and save the full team together. The top tiles show whether the full skip scope is above the EX or LX threshold.
         </div>
       </div>
 
@@ -117,10 +202,10 @@ export default function SkipPage() {
         <StatCard value={`${pageScopeRecords.length}`} label="Employees in Scope" detail="All managers under skip review" tone="neutral" />
         {[pageExTile, pageLxTile].filter(tile => tile.total > 0).map(tile => (
           <StatCard
-            key={`page-${tile.level}-quota`}
+            key={`page-${tile.level}`}
             value={`${tile.pools.reduce((sum, pool) => sum + pool.selected, 0)}/${tile.pools.reduce((sum, pool) => sum + pool.allowed, 0)}`}
             label={`${tile.level} Top Potential`}
-            detail={tile.pools.map(pool => `${pool.tenureGroup}: ${pool.selected}/${pool.allowed}`).join(' · ')}
+            detail={tile.level === 'LX' ? 'All LX employees' : tile.pools.map(pool => `${pool.label}: ${pool.selected}/${pool.allowed}`).join(' · ')}
             tone={tile.overboard ? 'warn' : 'ok'}
           />
         ))}
@@ -163,34 +248,32 @@ export default function SkipPage() {
         const allTeamRecords = [...selectedManager.teamRecords];
         const teamRecords = allTeamRecords.filter(record => levelFilter === 'All' || levelBucket(record.level) === levelFilter);
         const managerName = selectedManager.managerName;
-        const teamReady = teamRecords.every(record => record.teamDecisionReady);
-        const skipDone = teamRecords.filter(record => record.skipDecision).length;
+        const teamReady = allTeamRecords.every(record => record.teamDecisionReady);
+        const skipDone = allTeamRecords.filter(record => record.skipDecision).length;
         const managerExTile = getThresholdTile(allTeamRecords, 'EX');
         const managerLxTile = getThresholdTile(allTeamRecords, 'LX');
+
         return (
           <div key={selectedManager.mgrId} className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card mb-[18px]">
-            <div className="flex items-center justify-between mb-[14px]">
+            <div className="flex items-center justify-between mb-[14px] gap-4 flex-wrap">
               <div>
                 <div className="text-[15px] font-semibold">{capitalize(managerName)}'s Team</div>
                 <div className="text-[12px] text-[#8a8880]">
-                  {teamRecords.length} employees · {skipDone} optional override{skipDone === 1 ? '' : 's'} saved
+                  {allTeamRecords.length} employees · {skipDone} review action{skipDone === 1 ? '' : 's'} saved
                 </div>
               </div>
-              {teamReady && teamRecords.some(r => !r.skipDecision) && (
+              <div className="flex items-center gap-2">
+                <Badge variant={teamReady && allTeamRecords.every(r => r.skipDecision) ? 'ok' : teamReady ? 'manager' : 'pending'}>
+                  {teamReady && allTeamRecords.every(r => r.skipDecision) ? 'Validated' : teamReady ? 'Ready to Save' : 'Pending'}
+                </Badge>
                 <button
-                  className="ml-auto px-3 py-1.5 text-xs font-medium rounded-lg bg-[#3366CC] text-white hover:bg-[#2952a3]"
-                  onClick={async () => {
-                    for (const r of teamRecords.filter(rec => !rec.skipDecision)) {
-                      await saveSkipDecision(r.empId, r.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo', '');
-                    }
-                  }}
+                  onClick={saveSelectedManagerTeam}
+                  disabled={!teamReady || savingTeam}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#0F6E56] text-white hover:bg-[#085041] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Confirm Shortlist
+                  {savingTeam ? 'Saving...' : 'Save Team Review'}
                 </button>
-              )}
-              <Badge variant={teamReady && teamRecords.every(r => r.skipDecision) ? 'ok' : teamReady ? 'manager' : 'pending'}>
-                {teamReady && teamRecords.every(r => r.skipDecision) ? 'Validated' : teamReady ? 'Submitted' : 'Pending'}
-              </Badge>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-[14px]">
@@ -201,17 +284,26 @@ export default function SkipPage() {
                 >
                   <div className="text-[12px] font-semibold uppercase tracking-wide mb-1">{tile.level} Manager Summary</div>
                   <div className="flex flex-col gap-1 text-[12px]">
-                    {tile.pools.map(pool => (
-                      <div key={pool.tenureGroup}>
-                        <strong>{pool.tenureGroup}</strong>: {pool.selected}/{pool.allowed}
-                      </div>
-                    ))}
+                    {tile.level === 'LX' ? (
+                      <div><strong>{tile.pools.reduce((sum, pool) => sum + pool.selected, 0)}/{tile.pools.reduce((sum, pool) => sum + pool.allowed, 0)}</strong></div>
+                    ) : (
+                      tile.pools.map(pool => (
+                        <div key={pool.label}>
+                          <strong>{pool.label}</strong>: {pool.selected}/{pool.allowed}
+                        </div>
+                      ))
+                    )}
                   </div>
                   <div className="text-[12px] mt-1">
-                    {tile.overboard ? 'This manager is above threshold in at least one tenure pool.' : 'This manager is within threshold across both tenure pools.'}
+                    {tile.overboard ? 'This manager is above threshold.' : 'This manager is within threshold.'}
                   </div>
                 </div>
               ))}
+            </div>
+
+            <div className="px-[14px] py-[10px] rounded-lg bg-[#FAEEDA] text-[#854F0B] text-[13px] border border-[rgba(186,117,23,0.2)] mb-[14px] flex gap-2 items-start">
+              <span>⚠</span>
+              <div>Final decision is subject to calibration with BU Head.</div>
             </div>
 
             {!teamReady && (
@@ -222,7 +314,15 @@ export default function SkipPage() {
 
             {teamRecords
               .sort((a, b) => (b.score || 0) - (a.score || 0))
-              .map(record => <SkipEmpRow key={record.empId} empId={record.empId} teamReady={teamReady} />)}
+              .map(record => (
+                <SkipEmpRow
+                  key={record.empId}
+                  record={record}
+                  draft={reviewDrafts[record.empId] || buildDraft(record)}
+                  teamReady={teamReady}
+                  onChange={nextDraft => updateDraft(record.empId, () => nextDraft)}
+                />
+              ))}
           </div>
         );
       })()}
@@ -264,27 +364,19 @@ function StatCard({
   );
 }
 
-function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean }) {
-  const { workflowRecords, saveSkipDecision, removeSkipDecision } = useStore();
-  const record = workflowRecords[empId];
-  const [decision, setDecision] = useState<'HiPo' | 'Not HiPo'>('Not HiPo');
-  const [note, setNote] = useState('');
+function SkipEmpRow({
+  record,
+  draft,
+  teamReady,
+  onChange,
+}: {
+  record: WorkflowRecord;
+  draft: ReviewDraft;
+  teamReady: boolean;
+  onChange: (draft: ReviewDraft) => void;
+}) {
   const [showDetail, setShowDetail] = useState(false);
-
-  useEffect(() => {
-    if (!record) return;
-    if (record.skipDecision) {
-      setDecision(record.skipDecision);
-      setNote(record.skipJustification);
-      return;
-    }
-    setDecision(record.managerDecision === 'HiPo' ? 'HiPo' : 'Not HiPo');
-    setNote('');
-  }, [record]);
-
-  if (!record) return null;
-
-  const changesManagerDecision = record.managerDecision !== decision;
+  const managerDecision = getManagerDecision(record);
 
   return (
     <div className="bg-[#f8f7f4] border border-[#e2e0d8] rounded-r p-[11px] pl-[12px] mb-[7px]">
@@ -292,14 +384,16 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
         <div className="flex-1">
           <div className="font-medium text-[13px]">{capitalize(record.name)}</div>
           <div className="text-[11px] text-[#8a8880]">
-            {record.empId} · {record.tenureGroup} · Score: {record.score?.toFixed(2) || '—'}
+            {record.empId}
+            {levelBucket(record.level) === 'EX' ? ` · ${record.tenureGroup}` : ''}
+            {` · Score: ${record.score?.toFixed(2) || '—'}`}
           </div>
         </div>
         <Badge variant={decisionVariant(record.managerDecision)}>Manager: {formatReviewDecisionLabel(record.managerDecision)}</Badge>
         {record.skipDecision ? (
           <Badge variant={decisionVariant(record.skipDecision)}>Skip: {formatReviewDecisionLabel(record.skipDecision)}</Badge>
         ) : (
-          <span className="text-[11px] text-[#8a8880]">No skip override</span>
+          <span className="text-[11px] text-[#8a8880]">No skip review saved</span>
         )}
       </div>
 
@@ -330,49 +424,48 @@ function SkipEmpRow({ empId, teamReady }: { empId: string; teamReady: boolean })
       )}
 
       <div className="mt-[9px] p-[11px] border border-dashed border-[#0F6E56] rounded-lg bg-[#E1F5EE]">
-        <h4 className="text-[12px] font-semibold text-[#085041] mb-[7px]">Skip Manager Decision</h4>
+        <h4 className="text-[12px] font-semibold text-[#085041] mb-[7px]">Skip Manager Review</h4>
 
-        {record.skipDecision && (
-          <div className="mb-[7px] px-[14px] py-[10px] rounded-lg bg-[#EAF3DE] text-[#3B6D11] text-[13px] border border-[rgba(59,109,17,0.2)] flex items-center gap-2">
-            On record: <strong>{formatReviewDecisionLabel(record.skipDecision)}</strong>
-            {record.skipJustification && ` — "${record.skipJustification}"`}
-            <button
-              onClick={() => removeSkipDecision(record.empId, record.skipOverrideId || undefined)}
-              disabled={!teamReady}
-              className="ml-2 px-3 py-[5px] bg-[#FCEBEB] text-[#791F1F] border border-[rgba(163,45,45,0.2)] rounded-[6px] text-[12px] cursor-pointer hover:bg-[#A32D2D] hover:text-white transition-all disabled:opacity-50"
-            >
-              Remove
-            </button>
+        <label className="flex items-center gap-2 text-[12px] text-[#085041] font-medium mb-[8px]">
+          <input
+            type="checkbox"
+            checked={draft.keepManagerDecision}
+            disabled={!teamReady}
+            onChange={e => {
+              const checked = e.target.checked;
+              onChange({
+                keepManagerDecision: checked,
+                decision: checked ? managerDecision : draft.decision,
+                note: checked ? '' : draft.note,
+              });
+            }}
+            className="accent-[#0F6E56]"
+          />
+          Mark reviewed and go with the manager's decision
+        </label>
+
+        {!draft.keepManagerDecision && (
+          <div className="flex gap-2 flex-wrap items-end">
+            <div className="flex-1">
+              <select
+                value={draft.decision}
+                onChange={e => onChange({ ...draft, decision: e.target.value as 'HiPo' | 'Not HiPo' })}
+                disabled={!teamReady}
+                className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] mb-[5px]"
+              >
+                <option value="HiPo">Mark as Top Potential</option>
+                <option value="Not HiPo">Mark as Developing</option>
+              </select>
+              <textarea
+                value={draft.note}
+                onChange={e => onChange({ ...draft, note: e.target.value })}
+                disabled={!teamReady}
+                placeholder="Justification required because you are changing the manager decision..."
+                className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] resize-y min-h-[46px]"
+              />
+            </div>
           </div>
         )}
-
-        <div className="flex gap-2 flex-wrap items-end">
-          <div className="flex-1">
-            <select
-              value={decision}
-              onChange={e => setDecision(e.target.value as 'HiPo' | 'Not HiPo')}
-              disabled={!teamReady}
-              className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] mb-[5px]"
-            >
-              <option value="HiPo">Mark as Top Potential</option>
-              <option value="Not HiPo">Mark as Not Top Potential</option>
-            </select>
-            <textarea
-              value={note}
-              onChange={e => setNote(e.target.value)}
-              disabled={!teamReady}
-              placeholder={changesManagerDecision ? 'Justification required because you are changing the manager decision...' : 'Optional note if you are aligning with the manager...'}
-              className="w-full px-3 py-[9px] border border-[#d0cec5] rounded-lg text-[13px] resize-y min-h-[46px]"
-            />
-          </div>
-          <button
-            onClick={() => saveSkipDecision(record.empId, decision, note)}
-            disabled={!teamReady}
-            className="px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-[#0F6E56] text-white hover:bg-[#085041] transition-all border-none cursor-pointer disabled:opacity-50"
-          >
-            Save
-          </button>
-        </div>
       </div>
     </div>
   );

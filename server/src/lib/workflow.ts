@@ -113,6 +113,12 @@ function getHipoThresholdPct(levelBucket: 'EX' | 'LX' | ''): number {
   return 0.5;
 }
 
+function isSameThresholdPool(emp: EmployeeRow, other: EmployeeRow, levelBucket: 'EX' | 'LX' | ''): boolean {
+  if (getLevelBucket(other.level) !== levelBucket) return false;
+  if (levelBucket === 'LX') return true;
+  return other.tenure_group === emp.tenure_group;
+}
+
 function getSystemDecision(emp: EmployeeRow, team: EmployeeRow[], ratingsByEmpId: Map<string, RatingRow>): SystemDecision {
   const myRating = ratingsByEmpId.get(emp.emp_id);
   const myScore = toDecisionScore(myRating);
@@ -121,7 +127,7 @@ function getSystemDecision(emp: EmployeeRow, team: EmployeeRow[], ratingsByEmpId
   const levelBucket = getLevelBucket(emp.level);
 
   const groupScores = team
-    .filter(member => member.tenure_group === emp.tenure_group && getLevelBucket(member.level) === levelBucket)
+    .filter(member => isSameThresholdPool(emp, member, levelBucket))
     .map(member => toDecisionScore(ratingsByEmpId.get(member.emp_id)))
     .filter((score): score is number => score != null)
     .sort((a, b) => b - a);

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { calcScore, systemDecision, capitalize, formatDecisionLabel } from '../scoring';
+import { calcScore, systemDecision, capitalize, formatDecisionLabel, decisionScoreRingClass } from '../scoring';
 import Badge, { getStatusVariant } from '../components/Badge';
 
 function getLevelBucket(level: string | undefined | null): 'EX' | 'LX' | '' {
@@ -22,18 +22,30 @@ export default function ResultsPage() {
   );
 
   const ratedCount = filtered.filter(e => calcScore(ratings[e.empId]) !== null).length;
-  const topPotentialCount = filtered.filter(e => {
+  const exRecords = filtered.filter(e => getLevelBucket(e.level) === 'EX');
+  const lxRecords = filtered.filter(e => getLevelBucket(e.level) === 'LX');
+  const exTopPotentialCount = exRecords.filter(e => {
+    const record = workflowRecords[e.empId];
+    return record?.managerDecision === 'HiPo' || record?.managerDecision === 'Tie';
+  }).length;
+  const lxTopPotentialCount = lxRecords.filter(e => {
     const record = workflowRecords[e.empId];
     return record?.managerDecision === 'HiPo' || record?.managerDecision === 'Tie';
   }).length;
 
-  const sorted = [...filtered].sort((a, b) => (calcScore(ratings[b.empId]) || 0) - (calcScore(ratings[a.empId]) || 0));
+  const sorted = [...filtered].sort((a, b) => {
+    if (levelFilter === 'All') {
+      const levelOrder = (getLevelBucket(a.level) === 'EX' ? 0 : 1) - (getLevelBucket(b.level) === 'EX' ? 0 : 1);
+      if (levelOrder !== 0) return levelOrder;
+    }
+    return (calcScore(ratings[b.empId]) || 0) - (calcScore(ratings[a.empId]) || 0);
+  });
 
   return (
     <div>
       <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
         <div>
-          <h2 className="text-[20px] font-bold">My Team Results</h2>
+          <h2 className="text-[20px] font-bold">Assessment Summary</h2>
           <p className="text-[13px] text-[#8a8880] mt-[2px]">Overall team order with manager decisions and scores.</p>
         </div>
         <div>
@@ -50,9 +62,23 @@ export default function ResultsPage() {
         </div>
       </div>
 
-      <div className="flex items-center gap-[10px] mb-[14px]">
+      <div className="px-[14px] py-[10px] rounded-lg bg-[#FAEEDA] text-[#854F0B] text-[13px] border border-[rgba(186,117,23,0.2)] mb-[14px] flex gap-2 items-start">
+        <span>⚠</span>
+        <div>Final decision is subject to calibration with BU Head.</div>
+      </div>
+
+      <div className="flex items-center gap-[10px] mb-[14px] flex-wrap">
         <Badge variant="manager">{ratedCount}/{filtered.length} rated</Badge>
-        <Badge variant="hipo">{topPotentialCount}/{filtered.length} Top Potential</Badge>
+        {levelFilter === 'All' ? (
+          <>
+            <Badge variant="hipo">{exTopPotentialCount}/{exRecords.length} EX Top Potential</Badge>
+            <Badge variant="hipo">{lxTopPotentialCount}/{lxRecords.length} LX Top Potential</Badge>
+          </>
+        ) : (
+          <Badge variant="hipo">
+            {levelFilter === 'EX' ? exTopPotentialCount : lxTopPotentialCount}/{filtered.length} {levelFilter} Top Potential
+          </Badge>
+        )}
       </div>
 
       {sorted.map(e => {
@@ -63,11 +89,7 @@ export default function ResultsPage() {
         const ov = record?.managerJustification ? { byName: currentUser.name } : null;
         const levelLabel = getLevelBucket(e.level) || (e.level || '—');
 
-        const ringClass = sc !== null
-          ? (sc >= 3 ? 'border-[#0F6E56] bg-[#E1F5EE] text-[#085041]' :
-             sc >= 2 ? 'border-[#BA7517] bg-[#FAEEDA] text-[#854F0B]' :
-             'border-[#d0cec5] bg-[#e2e0d8] text-[#5a5955]')
-          : '';
+        const ringClass = sc !== null ? decisionScoreRingClass(eff) : '';
 
         return (
           <div key={e.empId} className="bg-white border border-[#e2e0d8] rounded-r p-[11px] pl-[14px] flex items-center gap-[10px] mb-[7px]">
@@ -78,7 +100,11 @@ export default function ResultsPage() {
                   {levelLabel}
                 </span>
               </div>
-              <div className="text-[11px] text-[#8a8880]">{e.empId} · {levelLabel} · {e.tenureGroup} · {e.tenure} yrs</div>
+              <div className="text-[11px] text-[#8a8880]">
+                {e.empId} · {levelLabel}
+                {getLevelBucket(e.level) === 'EX' ? ` · ${e.tenureGroup}` : ''}
+                {` · ${e.tenure} yrs`}
+              </div>
             </div>
             {sc !== null && (
               <div className={`w-10 h-10 rounded-full flex items-center justify-center text-[12px] font-bold border-2 flex-shrink-0 ${ringClass}`}>
