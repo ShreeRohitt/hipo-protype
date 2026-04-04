@@ -69,6 +69,8 @@ interface HiPoStore {
   
   saveSkipDecision: (empId: string, decision: string, note: string) => Promise<void>;
   removeSkipDecision: (empId: string, id?: number) => Promise<void>;
+  saveSkipRanking: (managerEmpId: string, rankings: Array<{ empId: string; rankPosition: number; note?: string }>) => Promise<void>;
+  saveSkipReviewScores: (managerEmpId: string, scores: Array<{ empId: string; act: number; adapt: number; align: number; anticipate: number }>) => Promise<void>;
   
   saveBuOverride: (empId: string, decision: string, justification: string) => Promise<void>;
   removeBuOverride: (empId: string, id?: number) => Promise<void>;
@@ -291,7 +293,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
         anticipate: updated.anticipate ?? undefined,
       });
     } catch (err: any) {
-      get().showToast('Failed to save rating: ' + err.message, 'warn');
+      get().showToast('Failed to save assessment: ' + err.message, 'warn');
       // Revert optimism if needed (complex, ignored for now)
     }
   },
@@ -308,7 +310,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
       set({ ratings: { ...ratings, [empId]: updated } });
       await get().fetchInitialData();
     } catch (err: any) {
-      get().showToast('Failed to lock rating: ' + err.message, 'warn');
+      get().showToast('Failed to lock assessment: ' + err.message, 'warn');
     }
   },
 
@@ -333,7 +335,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
 
     const pendingLocks = emps.filter(e => !ratings[e.empId]?.locked);
     if (pendingLocks.length === 0) {
-      get().showToast('All team ratings are already locked.');
+      get().showToast('All team assessments are already locked.');
       return;
     }
 
@@ -353,7 +355,7 @@ export const useStore = create<HiPoStore>((set, get) => ({
       }
     }
     set({ ratings: updated });
-    get().showToast(`Successfully locked ${successCount} rating(s).`);
+    get().showToast(`Successfully locked ${successCount} assessment(s).`);
     await get().fetchInitialData();
   },
 
@@ -413,14 +415,34 @@ export const useStore = create<HiPoStore>((set, get) => ({
     await get().fetchInitialData();
   },
 
+  saveSkipRanking: async (managerEmpId, rankings) => {
+    try {
+      await api.saveSkipRanking(managerEmpId, rankings);
+      get().showToast('Skip ranking saved.');
+      await get().fetchInitialData();
+    } catch (err: any) {
+      get().showToast('Failed to save skip ranking: ' + err.message, 'warn');
+    }
+  },
+
+  saveSkipReviewScores: async (managerEmpId, scores) => {
+    try {
+      await api.saveSkipReviewScores(managerEmpId, scores);
+      get().showToast('Skip score calibration saved.');
+      await get().fetchInitialData();
+    } catch (err: any) {
+      get().showToast('Failed to save skip score calibration: ' + err.message, 'warn');
+    }
+  },
+
   saveBuOverride: async (empId, decision, justification) => {
     const { buOverrides, currentUser } = get();
-    if (!currentUser || !decision || !justification) return;
+    if (!currentUser || !decision) return;
     
     try {
       const res = await api.saveOverride({ empId, overrideType: 'bu_head', decision, justification });
       set({ buOverrides: { ...buOverrides, [empId]: res } });
-      get().showToast('BU Head override saved.');
+      get().showToast('BU Head decision saved');
       await get().fetchInitialData();
     } catch(err: any) {
       get().showToast('Failed to save override: ' + err.message, 'warn');

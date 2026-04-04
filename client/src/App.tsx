@@ -40,72 +40,72 @@ const ROLE_CONTENT: Record<string, {
   note: string;
 }> = {
   Manager: {
-    sub: "Here's what you need to do in this cycle.",
+    sub: "Here's what you need to do",
     color: '#534AB7',
     bg: '#EEEDFE',
     steps: [
-      { text: 'Assess your direct reportees', sub: 'ACT · ADAPT · ALIGN · ANTICIPATE — score each 1 to 4' },
-      { text: 'Lock your full team in one final step', sub: 'All employees must be rated before you can lock' },
+      { text: 'Assess your direct reportees', sub: 'Assess each employee based on the given questions' },
+      { text: 'Lock your full team after assessing', sub: 'Once completed, review the scores and finalize them' },
       { text: 'Resolve tie-breaks if you want to refine the shortlist', sub: 'Ties at the cutoff score can be manually broken to set a clearer pecking order' },
       {
         kind: 'table',
         title: 'Top Potential Thresholds',
         rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
-        note: 'Please keep Top Potential selections within the threshold where possible.',
+        note: 'Please keep Top Potential selections within the threshold where possible',
       },
     ],
-    note: 'You can only see and rate your direct reports. Ratings cannot be changed once locked.',
+    note: '',
   },
   Skip_Manager: {
-    sub: 'Rate your direct reportees and review your managers\' decisions before BU Head.',
+    sub: "Here's what you have to do",
     color: '#0F6E56',
     bg: '#E1F5EE',
     steps: [
-      { text: 'Assess your direct reportees', sub: 'Complete your team assessment on the assessment tab.' },
-      { text: 'Review decisions made by managers reporting to you', sub: 'Select a manager from the dropdown to see their team' },
-      { text: 'Make changes as you see fit', sub: 'Add comments when you change a manager decision' },
+      { text: 'Assess your direct reportees', sub: 'Complete your team assessment on the assessment tab' },
+      { text: 'Assess and review your skip level reportees', sub: 'Select a manager from the dropdown to see their assessment' },
+      { text: 'Calibrate scores where needed', sub: 'Adjust the four competency scores before BU Head review' },
       {
         kind: 'table',
         title: 'Top Potential Thresholds',
         rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
-        note: 'Please keep Top Potential selections within the threshold where possible.',
+        note: 'Please keep Top Potential selections within the threshold where possible',
       },
     ],
     note: '',
   },
   BU_Head: {
-    sub: 'Final review across your full business unit.',
+    sub: "Here's what you should do",
     color: '#854F0B',
     bg: '#FAEEDA',
     steps: [
-      { text: 'Assess your direct reportees', sub: 'Complete your own team rating cycle before moving into BU Head review if you manage a team' },
-      { text: 'Review decisions made by managers reporting to you', sub: 'Covers all managers and skip managers downstream' },
-      { text: 'Make changes as you see fit', sub: 'Add comments when you change an inherited decision' },
+      { text: 'Assess your direct reportees', sub: 'Complete your own team assessment cycle before moving into BU Head review if you manage a team' },
+      { text: 'Review & finalise assessment to identify Top potential across your BU', sub: 'Covers all managers and skip managers downstream' },
+      { text: 'View the dashboard for analytics', sub: 'Use it to monitor progress and Top Potential counts across your BU' },
       {
         kind: 'table',
         title: 'Top Potential Thresholds',
         rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
-        note: 'Please keep Top Potential selections within the threshold where possible.',
+        note: 'Please keep Top Potential selections within the threshold where possible',
       },
     ],
-    note: 'Your decisions are final and override all upstream decisions. All actions are audited.',
+    note: 'Your calibration will supercede all manager and skip manager assessment',
   },
   BUHR: {
-    sub: 'Full visibility and proxy review capability.',
+    sub: 'Full visibility across the organisation',
     color: '#185FA5',
     bg: '#E6F1FB',
     steps: [
-      { text: 'View the complete dataset across all BUs', sub: 'No scope restriction — you see every employee and every decision' },
-      { text: 'Use the Central Sheet for reporting and export', sub: 'Filter by manager, stage, or status — export to Excel anytime' },
-      { text: 'Make changes as you see fit', sub: 'Act as BU Head proxy and add comments when you change a decision' },
+      { text: 'View the complete dataset across all BUs', sub: 'You can view every employee and every decision across the BU' },
+      { text: 'Use the BU Overview for reporting and export', sub: 'Filter by manager, stage, or status — export to Excel anytime' },
+      { text: 'Make changes as you see fit', sub: 'Review the final shortlist and add comments when you change a decision' },
       {
         kind: 'table',
         title: 'Top Potential Thresholds',
         rows: [{ label: 'LX', value: '60%' }, { label: 'EX', value: '50%' }],
-        note: 'Please keep Top Potential selections within the threshold where possible.',
+        note: 'Please keep Top Potential selections within the threshold where possible',
       },
     ],
-    note: 'All your actions are logged in the audit trail. Proxy overrides are recorded under your name.',
+    note: '',
   },
 };
 
@@ -153,15 +153,6 @@ export default function App() {
   const roleColor = ROLE_COLORS[primaryRole] || ROLE_COLORS.Manager;
   const initials = currentUser.name.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
 
-  const roleBadgeColors: Record<string, { bg: string; text: string }> = {
-    Manager: { bg: '#e8f0ff', text: '#1d4ed8' },
-    Skip_Manager: { bg: '#dff7f3', text: '#115e59' },
-    'Skip Manager': { bg: '#dff7f3', text: '#115e59' },
-    BU_Head: { bg: '#fceee8', text: '#8c3d20' },
-    'BU Head': { bg: '#fceee8', text: '#8c3d20' },
-    BUHR: { bg: '#fff3dd', text: '#8c6114' },
-  };
-
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <div className="h-[58px] bg-white/95 border-b border-[var(--border)] flex items-center px-6 gap-4 flex-shrink-0 backdrop-blur-sm">
@@ -172,25 +163,10 @@ export default function App() {
               <path d="M11.7 7H14.5V9.8" stroke="#0F6E56" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          Top Potential Identification System
+          Top Potential Identification
         </div>
 
         <div className="w-px h-6 bg-[var(--border)]" />
-
-        <div className="flex gap-1">
-          {currentUser.roles.map(role => {
-            const c = roleBadgeColors[role] || { bg: '#eef4fb', text: '#45617f' };
-            return (
-              <span
-                key={role}
-                className="px-[8px] py-[3px] rounded-full text-[10px] font-semibold tracking-[0.02em]"
-                style={{ background: c.bg, color: c.text }}
-              >
-                {role.replace('_', ' ')}
-              </span>
-            );
-          })}
-        </div>
 
         <div className="flex items-center gap-2 ml-auto">
           <div
@@ -291,7 +267,7 @@ export default function App() {
                 className="w-full py-[10px] rounded-[10px] text-[13px] font-medium text-white border-none cursor-pointer"
                 style={{ background: welcomeContent.color }}
               >
-                Got it, let&apos;s go
+                Lessgooo!
               </button>
             </div>
           </div>

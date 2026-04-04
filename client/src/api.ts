@@ -150,5 +150,26 @@ export const api = {
       headers: getHeaders(),
     });
     return handleRes(res);
-  }
+  },
+
+  async saveSkipRanking(managerEmpId: string, rankings: Array<{ empId: string; rankPosition: number; note?: string }>) {
+    const res = await fetch(`${API_BASE}/review-rankings/skip-manager`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ managerEmpId, rankings }),
+    });
+    return handleRes(res);
+  },
+
+  async saveSkipReviewScores(
+    managerEmpId: string,
+    scores: Array<{ empId: string; act: number; adapt: number; align: number; anticipate: number }>
+  ) {
+    const res = await fetch(`${API_BASE}/review-scores/skip-manager`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ managerEmpId, scores }),
+    });
+    return handleRes(res);
+  },
 };

@@ -20,7 +20,7 @@ export default function OverrideLog() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-[20px] font-bold">Override & Audit Log</h2>
+        <h2 className="text-[20px] font-bold">Activity Log</h2>
         {auditLog.length > 0 && (
           <button
             className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#e2e0d8] bg-white text-[#3a3935] hover:bg-[#f8f7f4]"

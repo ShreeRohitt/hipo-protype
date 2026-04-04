@@ -70,7 +70,7 @@ export default function AdminPage() {
     <div>
       <h2 className="text-[24px] font-semibold tracking-[-0.02em] mb-1 text-[var(--text)]">Data Uploads</h2>
       <p className="text-[13px] text-[var(--text3)] mb-5">
-        Signed-in admins can upload the employee master and access configuration from here.
+        Signed-in admins can upload the employee master and access configuration from here
       </p>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -131,7 +131,7 @@ function UploadCard({
 
       {state.count !== null && (
         <div className="mt-4 px-[14px] py-[10px] rounded-[14px] bg-[var(--green-l)] text-[var(--teal-t)] text-[13px] border border-[rgba(15,118,110,0.18)]">
-          Imported {state.count} record(s).
+          Imported {state.count} record(s)
         </div>
       )}
 

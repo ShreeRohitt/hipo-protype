@@ -84,8 +84,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'skip', icon: '✔', label: 'Review & Confirm', roles: ['Skip_Manager'] },
   { id: 'buhead', icon: '◈', label: 'Override & Finalise', roles: ['BU_Head'] },
   { id: 'dashboard', icon: '▦', label: 'Dashboard', roles: ['Skip_Manager', 'BU_Head', 'BUHR'] },
-  { id: 'central', icon: '≡', label: 'Central Sheet', roles: ['Skip_Manager', 'BU_Head', 'BUHR'] },
-  { id: 'overrides', icon: '⚠', label: 'Override Log', roles: ['Skip_Manager', 'BU_Head', 'BUHR'] },
+  { id: 'central', icon: '≡', label: 'BU Overview', roles: ['Skip_Manager', 'BU_Head', 'BUHR'] },
+  { id: 'overrides', icon: '⚠', label: 'Activity Log', roles: ['Skip_Manager', 'BU_Head', 'BUHR'] },
   { id: 'bars', icon: '?', label: 'BARS Scale', roles: ['Manager', 'Skip_Manager', 'BU_Head', 'BUHR'] },
 ];
 

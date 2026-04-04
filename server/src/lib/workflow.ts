@@ -9,10 +9,8 @@ export type FinalStatus =
   | 'HiPo (Manager)'
   | 'Developing (Manager)'
   | 'HiPo (Skip Mgr)'
-  | 'HiPo (BU Head)'
   | 'Not HiPo'
   | 'Not HiPo (Skip Mgr)'
-  | 'Not HiPo (BU Head)'
   | 'Developing'
   | 'Tie'
   | 'Pending';
@@ -56,6 +54,32 @@ type OverrideRow = {
   created_at: Date;
 };
 
+type ReviewRankingRow = {
+  emp_id: string;
+  review_type: 'manager' | 'skip_manager' | 'bu_head';
+  reviewed_manager_emp_id: string;
+  by_emp_id: string;
+  by_name: string | null;
+  rank_position: number;
+  note: string | null;
+  created_at: Date;
+};
+
+type ReviewScoreRow = {
+  emp_id: string;
+  review_type: 'manager' | 'skip_manager' | 'bu_head';
+  reviewed_manager_emp_id: string;
+  by_emp_id: string;
+  by_name: string | null;
+  act: number | null;
+  adapt: number | null;
+  align: number | null;
+  anticipate: number | null;
+  score: string | number | null;
+  created_at: Date;
+  updated_at: Date;
+};
+
 export interface WorkflowRecord {
   empId: string;
   name: string;
@@ -92,6 +116,7 @@ export interface WorkflowRecord {
   teamDecisionReady: boolean;
   skipRequired: boolean;
   skipReviewComplete: boolean;
+  skipRankPosition: number | null;
   nextStage: 'Manager Rating' | 'Manager Decision' | 'Skip Review' | 'BU Head Review' | 'Final';
 }
 
@@ -163,14 +188,14 @@ function getFinalStatus(
   systemDecision: SystemDecision,
   managerDecision: ManagerDecision,
   managerOverride: OverrideRow | undefined,
-  skipOverride: OverrideRow | undefined,
+  skipDecision: 'HiPo' | 'Not HiPo' | '',
   buHeadOverride: OverrideRow | undefined
 ): FinalStatus {
   if (buHeadOverride) {
-    return buHeadOverride.decision === 'HiPo' ? 'HiPo (BU Head)' : 'Not HiPo (BU Head)';
+    return buHeadOverride.decision === 'HiPo' ? 'HiPo' : 'Developing';
   }
-  if (skipOverride) {
-    return skipOverride.decision === 'HiPo' ? 'HiPo (Skip Mgr)' : 'Not HiPo (Skip Mgr)';
+  if (skipDecision) {
+    return skipDecision === 'HiPo' ? 'HiPo (Skip Mgr)' : 'Not HiPo (Skip Mgr)';
   }
   if (managerOverride) {
     return managerOverride.decision === 'HiPo' ? 'HiPo (Manager)' : 'Developing (Manager)';
@@ -178,6 +203,34 @@ function getFinalStatus(
   if (managerDecision === 'Tie') return 'Tie';
   if (managerDecision === 'Pending') return 'Pending';
   return systemDecision === 'HiPo' ? 'HiPo' : 'Developing';
+}
+
+function hasFullSkipCalibration(team: EmployeeRow[], reviewScoresByEmpId: Map<string, ReviewScoreRow>) {
+  return team.every(member => reviewScoresByEmpId.has(member.emp_id));
+}
+
+function getSkipDecisionFromRanking(
+  emp: EmployeeRow,
+  team: EmployeeRow[],
+  ratingsByEmpId: Map<string, RatingRow>,
+  reviewScoresByEmpId: Map<string, ReviewScoreRow>
+): 'HiPo' | 'Not HiPo' | '' {
+  if (!hasFullSkipCalibration(team, reviewScoresByEmpId)) return '';
+
+  const levelBucket = getLevelBucket(emp.level);
+  const pool = team.filter(member => isSameThresholdPool(emp, member, levelBucket));
+  if (!pool.length) return '';
+
+  const orderedPool = [...pool].sort((a, b) => {
+    const aScore = Number(reviewScoresByEmpId.get(a.emp_id)?.score ?? toDecisionScore(ratingsByEmpId.get(a.emp_id)) ?? 0);
+    const bScore = Number(reviewScoresByEmpId.get(b.emp_id)?.score ?? toDecisionScore(ratingsByEmpId.get(b.emp_id)) ?? 0);
+    if (bScore !== aScore) return bScore - aScore;
+    return a.full_name.localeCompare(b.full_name);
+  });
+  const thresholdCount = Math.max(1, Math.ceil(orderedPool.length * getHipoThresholdPct(levelBucket)));
+  const index = orderedPool.findIndex(member => member.emp_id === emp.emp_id);
+  if (index === -1) return '';
+  return index < thresholdCount ? 'HiPo' : 'Not HiPo';
 }
 
 export async function buildWorkflowRecords(scopedIds: string[]): Promise<WorkflowRecord[]> {
@@ -202,9 +255,11 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
   const relatedEmployees = relatedEmployeesResult.rows;
   const relatedEmpIds = [...new Set(relatedEmployees.map(emp => emp.emp_id))];
 
-  const [ratingsResult, overridesResult] = await Promise.all([
+  const [ratingsResult, overridesResult, reviewRankingsResult, reviewScoresResult] = await Promise.all([
     query<RatingRow>(`SELECT * FROM ratings WHERE emp_id = ANY($1)`, [relatedEmpIds]),
     query<OverrideRow>(`SELECT * FROM overrides WHERE emp_id = ANY($1)`, [scopedIds]),
+    query<ReviewRankingRow>(`SELECT * FROM review_rankings WHERE emp_id = ANY($1) AND review_type = 'skip_manager'`, [relatedEmpIds]),
+    query<ReviewScoreRow>(`SELECT * FROM review_scores WHERE emp_id = ANY($1) AND review_type = 'skip_manager'`, [relatedEmpIds]),
   ]);
   const accessUsersResult = await query<{
     emp_id: string;
@@ -214,6 +269,8 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
 
   const ratingsByEmpId = new Map(ratingsResult.rows.map(row => [row.emp_id, row]));
   const overridesByKey = new Map(overridesResult.rows.map(row => [`${row.emp_id}:${row.override_type}`, row]));
+  const reviewRankingsByEmpId = new Map(reviewRankingsResult.rows.map(row => [row.emp_id, row]));
+  const reviewScoresByEmpId = new Map(reviewScoresResult.rows.map(row => [row.emp_id, row]));
   const teamByManagerEmpId = new Map<string, EmployeeRow[]>();
   const managerHasSkipReviewer = new Map<string, boolean>();
 
@@ -249,16 +306,19 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
 
     const systemDecision = getSystemDecision(employee, team, ratingsByEmpId);
     const managerOverride = overridesByKey.get(`${employee.emp_id}:manager`);
-    const skipOverride = overridesByKey.get(`${employee.emp_id}:skip_manager`);
     const buHeadOverride = overridesByKey.get(`${employee.emp_id}:bu_head`);
     const managerDecision = getManagerDecision(systemDecision, managerOverride);
+    const skipDecision = getSkipDecisionFromRanking(employee, team, ratingsByEmpId, reviewScoresByEmpId);
 
     const teamDecisionReady = teamLocked;
 
     const skipRequired = !!managerHasSkipReviewer.get(employee.manager_emp_id || '');
     const skipReviewComplete =
       !skipRequired ||
-      team.every(member => overridesByKey.has(`${member.emp_id}:skip_manager`));
+      hasFullSkipCalibration(team, reviewScoresByEmpId);
+
+    const reviewScore = reviewScoresByEmpId.get(employee.emp_id);
+    const effectiveScore = reviewScore?.score != null ? Number(reviewScore.score) : toDecisionScore(ratingsByEmpId.get(employee.emp_id));
 
     let nextStage: WorkflowRecord['nextStage'] = 'Final';
     if (!teamLocked) {
@@ -285,28 +345,29 @@ export async function buildWorkflowRecords(scopedIds: string[]): Promise<Workflo
       tenureGroup: employee.tenure_group,
       location: employee.location || '',
       level: employee.level || '',
-      score: toDecisionScore(ratingsByEmpId.get(employee.emp_id)),
-      act: ratingsByEmpId.get(employee.emp_id)?.act ?? null,
-      adapt: ratingsByEmpId.get(employee.emp_id)?.adapt ?? null,
-      align: ratingsByEmpId.get(employee.emp_id)?.align ?? null,
-      anticipate: ratingsByEmpId.get(employee.emp_id)?.anticipate ?? null,
+      score: effectiveScore,
+      act: reviewScore?.act ?? ratingsByEmpId.get(employee.emp_id)?.act ?? null,
+      adapt: reviewScore?.adapt ?? ratingsByEmpId.get(employee.emp_id)?.adapt ?? null,
+      align: reviewScore?.align ?? ratingsByEmpId.get(employee.emp_id)?.align ?? null,
+      anticipate: reviewScore?.anticipate ?? ratingsByEmpId.get(employee.emp_id)?.anticipate ?? null,
       locked: !!ratingsByEmpId.get(employee.emp_id)?.locked,
       systemDecision,
       managerDecision,
       managerJustification: managerOverride?.justification || '',
       managerOverrideId: managerOverride?.id || null,
-      skipDecision: (skipOverride?.decision as 'HiPo' | 'Not HiPo' | undefined) || '',
-      skipJustification: skipOverride?.justification || '',
-      skipOverrideId: skipOverride?.id || null,
+      skipDecision,
+      skipJustification: '',
+      skipOverrideId: null,
       buHeadDecision: (buHeadOverride?.decision as 'HiPo' | 'Not HiPo' | undefined) || '',
       buHeadJustification: buHeadOverride?.justification || '',
       buHeadOverrideId: buHeadOverride?.id || null,
-      finalStatus: getFinalStatus(systemDecision, managerDecision, managerOverride, skipOverride, buHeadOverride),
+      finalStatus: getFinalStatus(systemDecision, managerDecision, managerOverride, skipDecision, buHeadOverride),
       teamSize: team.length || teamWithScores.length,
       teamLocked,
       teamDecisionReady,
       skipRequired,
       skipReviewComplete,
+      skipRankPosition: reviewRankingsByEmpId.get(employee.emp_id)?.rank_position || null,
       nextStage,
     };
   });

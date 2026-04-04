@@ -169,3 +169,31 @@ export function formatDecisionLabel(value: string = ''): string {
     .replace(/Not HiPo/g, 'Developing')
     .replace(/HiPo/g, 'Top Potential');
 }
+
+export function formatTalentBandLabel(value: string = ''): string {
+  if (value === '0-3 years') return 'Early career talent (1-3 years)';
+  if (value === '3+ years') return 'Experienced talent (3+ years)';
+  return value;
+}
+
+export function formatLevelLabel(value: string = ''): string {
+  const normalized = String(value || '').trim().replace(/\s+/g, ' ');
+  return normalized ? normalized.toUpperCase() : '-';
+}
+
+export function formatLevelChip(level: string = '', designation: string = ''): string {
+  const levelLabel = formatLevelLabel(level);
+  const normalizedDesignation = String(designation || '').trim().toUpperCase();
+
+  if (!normalizedDesignation) return levelLabel;
+
+  if (/\bVP\b/.test(normalizedDesignation) && !/\bVP\b/.test(levelLabel)) {
+    return `${levelLabel}. VP`;
+  }
+
+  if (/\bGM\b/.test(normalizedDesignation) && !/\bGM\b/.test(levelLabel)) {
+    return `${levelLabel}. GM`;
+  }
+
+  return levelLabel;
+}

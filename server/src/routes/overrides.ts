@@ -119,24 +119,19 @@ router.post('/', requireAuth, requireRole('Manager', 'Skip_Manager', 'BU_Head', 
         res.status(400).json({ error: 'BU Head review opens only after skip review is complete for this team' });
         return;
       }
-      // S10: If BU Head is also a Manager, they must lock their own team first
-      if (req.user.roles.includes('Manager')) {
-        const unlockedResult = await query(
-          `SELECT COUNT(*) as cnt FROM employees e
-           LEFT JOIN ratings r ON e.emp_id = r.emp_id
-           WHERE e.manager_emp_id = $1 AND (r.locked IS NULL OR r.locked = FALSE)`,
-          [req.user.empId]
-        );
-        if (parseInt(unlockedResult.rows[0].cnt) > 0) {
-          res.status(400).json({ error: 'Complete and lock your own team ratings before submitting BU Head overrides' });
-          return;
-        }
-      }
     }
 
     const normalizedJustification = String(justification ?? '').trim();
-    if (overrideType !== 'skip_manager') {
+    if (overrideType !== 'skip_manager' && overrideType !== 'bu_head') {
       if (!normalizedJustification) {
+        res.status(400).json({ error: 'Justification is required' });
+        return;
+      }
+    }
+    if (overrideType === 'bu_head') {
+      const inheritedDecision = workflowRecord.skipDecision || workflowRecord.managerDecision;
+      const changedDecision = inheritedDecision !== decision;
+      if (changedDecision && !normalizedJustification) {
         res.status(400).json({ error: 'Justification is required' });
         return;
       }

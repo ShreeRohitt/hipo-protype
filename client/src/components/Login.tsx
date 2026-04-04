@@ -125,20 +125,13 @@ export default function Login() {
             Top Potential Identification
           </div>
         </div>
-        <div style={{ paddingLeft: 44 }}>
-          <div style={{ fontSize: 13, color: '#999', lineHeight: 1.55 }}>
-            A structured talent review platform for identifying and calibrating
-            high-potential employees across your organisation.
-          </div>
-        </div>
-
         <div style={{ height: '0.5px', background: '#f0ede8', margin: '20px 0' }} />
 
         {step === 'email' ? (
           <>
-            <label style={{ fontSize: 12, fontWeight: 500, color: '#555', display: 'block', marginBottom: 7 }}>
-              Work email address
-            </label>
+            <div style={{ fontSize: 12, color: '#999', marginBottom: 7 }}>
+              Please enter your company provided email address
+            </div>
             <input
               type="email"
               value={email}
@@ -158,9 +151,6 @@ export default function Login() {
                 boxSizing: 'border-box',
               }}
             />
-            <div style={{ fontSize: 12, color: '#bbb', marginTop: 6 }}>
-              Please enter your company provided email address.
-            </div>
 
             {emailMsg && (
               <div style={{ fontSize: 12, color: '#c0392b', marginTop: 8 }}>{emailMsg}</div>
@@ -260,7 +250,7 @@ export default function Login() {
                 marginTop: 8,
               }}
             >
-              Use a different email
+              Back
             </button>
 
             <button

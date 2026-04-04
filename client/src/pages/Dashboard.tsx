@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { capitalize, formatDecisionLabel } from '../scoring';
+import { capitalize, formatDecisionLabel, formatLevelChip, formatLevelLabel, formatTalentBandLabel } from '../scoring';
 import Badge from '../components/Badge';
 
-type DetailView = 'locked' | 'hipo' | 'ex' | 'lx' | null;
+type DetailView = 'locked' | 'hipo' | 'developing' | 'ex' | 'lx' | null;
 
 function getLevelBucket(level: string | undefined | null): 'EX' | 'LX' | '' {
   const normalized = String(level || '').trim().toUpperCase();
@@ -37,6 +37,7 @@ function sortForDashboard(records: any[]) {
 export default function Dashboard() {
   const { currentUser, workflowRecords } = useStore();
   const [detailView, setDetailView] = useState<DetailView>(null);
+  const [lockedLevelFilter, setLockedLevelFilter] = useState<'All' | 'EX' | 'LX'>('All');
   if (!currentUser) return null;
 
   const visibleIds = currentUser.isBuHead
@@ -50,6 +51,9 @@ export default function Dashboard() {
   const scope = visibleIds.map(id => workflowRecords[id]).filter(Boolean);
   const locked = scope.filter(record => record.locked);
   const hipos = scope.filter(record => record.finalStatus.startsWith('HiPo'));
+  const developing = scope.filter(
+    record => record.locked && record.score != null && record.finalStatus !== 'Pending' && !record.finalStatus.startsWith('HiPo') && record.finalStatus !== 'Tie'
+  );
   const exRecords = scope.filter(record => getLevelBucket(record.level) === 'EX');
   const lxRecords = scope.filter(record => getLevelBucket(record.level) === 'LX');
   const exHipos = exRecords.filter(record => record.finalStatus.startsWith('HiPo'));
@@ -74,15 +78,21 @@ export default function Dashboard() {
     switch (detailView) {
       case 'locked':
         return {
-          title: 'Locked Ratings',
+          title: 'Assessed Employees',
           badge: `${locked.length} employees`,
-          records: sortForDashboard(scope),
+          records: sortForDashboard(locked),
         };
       case 'hipo':
         return {
           title: 'Total Top Potential Count',
           badge: `${hipos.length} employees`,
           records: sortForDashboard(hipos),
+        };
+      case 'developing':
+        return {
+          title: 'Total Developing Count',
+          badge: `${developing.length} employees`,
+          records: sortForDashboard(developing),
         };
       case 'ex':
         return {
@@ -99,25 +109,48 @@ export default function Dashboard() {
       default:
         return null;
     }
-  }, [detailView, exHipos, hipos, locked, lxHipos, scope]);
+  }, [detailView, developing, exHipos, hipos, locked, lxHipos]);
+
+  const lockedManagerGroups = useMemo(() => {
+    const filtered = locked.filter(record => lockedLevelFilter === 'All' || getLevelBucket(record.level) === lockedLevelFilter);
+    return [...new Set(filtered.map(record => record.managerName).filter(Boolean))]
+      .map(managerName => ({
+        managerName,
+        records: sortForDashboard(filtered.filter(record => record.managerName === managerName)),
+      }))
+      .filter(group => group.records.length > 0)
+      .sort((a, b) => a.managerName.localeCompare(b.managerName));
+  }, [locked, lockedLevelFilter]);
 
   return (
     <div>
       <h2 className="text-[20px] font-bold mb-4">Dashboard</h2>
 
-      <div className="grid grid-cols-4 gap-[14px] mb-[18px]">
-        <StatCard value={`${locked.length}/${scope.length}`} label="Locked Ratings" color="var(--purple)" active={detailView === 'locked'} onClick={() => setDetailView('locked')} />
-        <StatCard value={`${hipos.length}/${scope.length}`} label="Total Top Potential Count" color="var(--teal)" active={detailView === 'hipo'} onClick={() => setDetailView('hipo')} />
-        <StatCard value={`${exHipos.length}/${exRecords.length}`} label="Total EX Top Potential" color="var(--amber)" active={detailView === 'ex'} onClick={() => setDetailView('ex')} />
-        <StatCard value={`${lxHipos.length}/${lxRecords.length}`} label="Total LX Top Potential" color="var(--coral)" active={detailView === 'lx'} onClick={() => setDetailView('lx')} />
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-[14px] mb-[18px]">
+        <StatCard value={`${locked.length}/${scope.length}`} label="Assessed Employees" color="var(--purple)" active={detailView === 'locked'} onClick={() => setDetailView('locked')} />
+        <StatCard value={`${hipos.length}/${scope.length}`} label="Total Employee in Top Potential Count" color="var(--teal)" active={detailView === 'hipo'} onClick={() => setDetailView('hipo')} />
+        <StatCard value={`${developing.length}/${scope.length}`} label="Total Employee in Developing Count" color="#BA7517" active={detailView === 'developing'} onClick={() => setDetailView('developing')} />
+        <StatCard value={`${exHipos.length}/${exRecords.length}`} label="Total Employee in EX Top Potential" color="var(--amber)" active={detailView === 'ex'} onClick={() => setDetailView('ex')} />
+        <StatCard value={`${lxHipos.length}/${lxRecords.length}`} label="Total Employee in LX Top Potential" color="var(--coral)" active={detailView === 'lx'} onClick={() => setDetailView('lx')} />
       </div>
 
       {detailConfig ? (
         <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-5 shadow-card">
-          <div className="flex items-center justify-between mb-[14px]">
+          <div className="flex items-center justify-between mb-[14px] gap-3 flex-wrap">
             <div className="text-[15px] font-semibold">{detailConfig.title}</div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Badge variant="manager">{detailConfig.badge}</Badge>
+              {detailView === 'locked' && (
+                <select
+                  value={lockedLevelFilter}
+                  onChange={e => setLockedLevelFilter(e.target.value as 'All' | 'EX' | 'LX')}
+                  className="px-3 py-[7px] border border-[#d0cec5] rounded-lg text-[12px]"
+                >
+                  <option value="All">All</option>
+                  <option value="EX">EX</option>
+                  <option value="LX">LX</option>
+                </select>
+              )}
               <button
                 onClick={() => setDetailView(null)}
                 className="px-3 py-1.5 text-xs font-medium rounded-lg bg-white text-[#3a3935] border border-[#e2e0d8] hover:border-[#534AB7] hover:text-[#534AB7]"
@@ -127,10 +160,65 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {detailConfig.records.length > 0 ? (
+          {detailView === 'locked' ? (
+            lockedManagerGroups.length > 0 ? (
+              <div className="flex flex-col gap-4">
+                {lockedManagerGroups.map(group => (
+                  <div key={group.managerName} className="border border-[#eeeae2] rounded-lg p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="text-[13px] font-medium text-[#3a3935]">{capitalize(group.managerName)}</div>
+                      <Badge variant="manager">{group.records.length} employees</Badge>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                      {group.records.map(record => {
+                        const level = formatLevelLabel(record.level || '');
+                        const levelChip = formatLevelChip(record.level || '', record.designation || '');
+                        const statusLabel = !record.locked || record.score == null || record.finalStatus === 'Pending'
+                          ? 'Not Rated'
+                          : formatDecisionLabel(record.finalStatus);
+                        const variant = statusLabel === 'Not Rated'
+                          ? 'pending'
+                          : record.finalStatus.startsWith('HiPo') || record.finalStatus === 'Tie'
+                            ? 'hipo'
+                            : 'developing';
+
+                        return (
+                          <div key={record.empId} className="border border-[#eeeae2] rounded-lg px-4 py-3 flex items-center justify-between gap-4">
+                            <div>
+                              <div className="text-[13px] font-medium text-[#3a3935] flex items-center gap-2">
+                                <span>{capitalize(record.name)}</span>
+                                <span className="px-2 py-[2px] rounded-full text-[10px] font-semibold bg-[#f0eeea] text-[#5a5955]">
+                                  {levelChip}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-[#8a8880]">
+                                {record.empId}
+                                {level === 'EX' ? ` · ${formatTalentBandLabel(record.tenureGroup)}` : ''}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <div className="text-[12px] font-semibold text-[#3a3935] min-w-[48px] text-right">
+                                {record.score != null ? record.score.toFixed(2) : '—'}
+                              </div>
+                              <Badge variant={variant as any}>{statusLabel}</Badge>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[13px] text-[#8a8880]">No locked records available for this level filter.</div>
+            )
+          ) : detailConfig.records.length > 0 ? (
             <div className="flex flex-col gap-3">
               {detailConfig.records.map(record => {
-                const levelBucket = getLevelBucket(record.level) || '—';
+                const level = formatLevelLabel(record.level || '');
+                const levelChip = formatLevelChip(record.level || '', record.designation || '');
                 const statusLabel = !record.locked || record.score == null || record.finalStatus === 'Pending'
                   ? 'Not Rated'
                   : formatDecisionLabel(record.finalStatus);
@@ -146,12 +234,12 @@ export default function Dashboard() {
                       <div className="text-[13px] font-medium text-[#3a3935] flex items-center gap-2">
                         <span>{capitalize(record.name)}</span>
                         <span className="px-2 py-[2px] rounded-full text-[10px] font-semibold bg-[#f0eeea] text-[#5a5955]">
-                          {levelBucket}
+                          {levelChip}
                         </span>
                       </div>
                       <div className="text-[11px] text-[#8a8880]">
                         {record.empId} · {capitalize(record.managerName || '')}
-                        {levelBucket === 'EX' ? ` · ${record.tenureGroup}` : ''}
+                        {level === 'EX' ? ` · ${formatTalentBandLabel(record.tenureGroup)}` : ''}
                       </div>
                     </div>
 

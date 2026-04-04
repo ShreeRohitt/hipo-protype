@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { capitalize, formatDecisionLabel } from '../scoring';
+import { capitalize, formatDecisionLabel, formatTalentBandLabel } from '../scoring';
 import Badge from '../components/Badge';
 
 function getInheritedBuDecision(record: any): 'HiPo' | 'Not HiPo' {
@@ -53,7 +53,7 @@ function getThresholdTile(records: any[], level: 'EX' | 'LX') {
       return currentDecision === 'HiPo' || currentDecision === 'Tie';
     }).length;
     return {
-      label,
+      label: level === 'LX' ? label : formatTalentBandLabel(label),
       total: eligible.length,
       allowed,
       selected,
@@ -103,15 +103,15 @@ export default function BuHeadPage() {
 
   return (
     <div>
-      <h2 className="text-[20px] font-bold mb-[6px]">{currentUser.isBuhr ? 'BU HR Proxy - Review & Finalize' : 'BU Head - Review & Finalize'}</h2>
+      <h2 className="text-[20px] font-bold mb-[6px]">{currentUser.isBuhr ? 'BU HR - Review & Finalize' : 'BU Head - Review & Finalize'}</h2>
       <p className="text-[13px] text-[#8a8880] mb-4">
-        Review the full BU decision flow after manager and skip review. {currentUser.isBuhr ? 'BU HR can act as a proxy for BU Head when needed.' : 'BU Head becomes the last business approver before BUHR export.'}
+        Please review the assessment and finalize the list of Top Potential across EX and LX levels in your business unit
       </p>
 
       <div className="px-[14px] py-[10px] rounded-lg bg-[#EAF3DE] text-[#3B6D11] text-[13px] border border-[rgba(59,109,17,0.16)] mb-[14px] flex gap-2 items-start">
         <span>i</span>
         <div>
-          Choose a manager to review that team, check the manager and skip decisions, and either retain the current outcome or apply a final BU-level override. The top quota tiles show whether the overall BU scope is above the EX or LX threshold.
+          Select a manager to review that team, check the manager and skip decisions, and either retain the current outcome or apply a final BU-level override; the top quota tiles show whether the overall BU scope is above the EX or LX threshold
         </div>
       </div>
 
@@ -141,7 +141,7 @@ export default function BuHeadPage() {
         <div className="bg-white border border-[#e2e0d8] rounded-r-lg p-4 shadow-card mb-[18px]">
           <div className="flex gap-3 flex-wrap">
             <div>
-              <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Choose Manager</label>
+              <label className="block text-[12px] font-medium text-[#5a5955] mb-2">Select Manager</label>
               <select
                 value={selectedManagerName}
                 onChange={e => setSelectedManagerName(e.target.value)}
@@ -246,32 +246,36 @@ function BuRow({ empId }: { empId: string }) {
   const [justification, setJustification] = useState('');
   const [showDetail, setShowDetail] = useState(false);
 
+  const inheritedDecision = record ? getInheritedBuDecision(record) : 'Not HiPo';
+
   useEffect(() => {
     if (!record) return;
-    if (record.buHeadDecision) {
+    if (record.buHeadDecision && record.buHeadDecision !== inheritedDecision) {
       setDecision(record.buHeadDecision);
       setJustification(record.buHeadJustification);
       return;
     }
     setDecision('');
     setJustification('');
-  }, [record]);
+  }, [record, inheritedDecision]);
 
   if (!record) return null;
 
   const canAct = record.teamDecisionReady && (!record.skipRequired || record.skipReviewComplete);
+  const currentDecision = record.buHeadDecision || inheritedDecision;
+  const retainLabel = currentDecision === 'HiPo' ? 'Retain Top Potential' : 'Retain Developing';
+  const changeLabel = currentDecision === 'HiPo' ? 'Change to Developing' : 'Change to Top Potential';
+  const changeDecision = currentDecision === 'HiPo' ? 'Not HiPo' : 'HiPo';
+  const isChangeSelected = decision === changeDecision;
+  const retainedSaved = !!record.buHeadDecision && record.buHeadDecision === inheritedDecision;
 
   const handleSave = () => {
-    const effectiveDecision = decision || getInheritedBuDecision(record);
-    if (decision && !justification.trim()) {
+    const effectiveDecision = isChangeSelected ? changeDecision : currentDecision;
+    if (isChangeSelected && !justification.trim()) {
       showToast('Justification is required.', 'warn');
       return;
     }
-    const effectiveJustification = decision
-      ? justification.trim()
-      : effectiveDecision === 'HiPo'
-        ? 'BU Head retained the current Top Potential recommendation.'
-        : 'BU Head retained the current Developing recommendation.';
+    const effectiveJustification = isChangeSelected ? justification.trim() : '';
     saveBuOverride(record.empId, effectiveDecision, effectiveJustification);
   };
 
@@ -338,19 +342,22 @@ function BuRow({ empId }: { empId: string }) {
             disabled={!canAct}
             className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] mb-[3px]"
           >
-            <option value="">- No override -</option>
-            <option value="HiPo">Mark as Top Potential</option>
-            <option value="Not HiPo">Remove from Top Potential</option>
+            <option value="">{retainLabel}</option>
+            <option value={changeDecision}>{changeLabel}</option>
           </select>
           <textarea
             value={justification}
             onChange={e => setJustification(e.target.value)}
-            disabled={!canAct || !decision}
-            placeholder={decision ? 'Justification required for override...' : 'Justification is only needed if you choose an override'}
+            disabled={!canAct || !isChangeSelected}
+            placeholder={isChangeSelected ? 'Comments required for change...' : 'Comments are only needed if you choose a change'}
             className="w-full px-2 py-[5px] border border-[#d0cec5] rounded-md text-[12px] min-h-[40px] resize-y"
           />
-          <div className={`text-[10px] mt-[2px] ${decision ? (justification.trim() ? 'text-[#8a8880]' : 'text-[#854F0B]') : 'text-[#8a8880]'}`}>
-            {decision ? (justification.trim() ? 'Justification added' : 'Justification required') : `Will retain ${formatBuHeadDecisionLabel(getInheritedBuDecision(record))}`}
+          <div className={`text-[10px] mt-[2px] ${isChangeSelected ? (justification.trim() ? 'text-[#8a8880]' : 'text-[#854F0B]') : 'text-[#8a8880]'}`}>
+            {isChangeSelected
+              ? (justification.trim() ? 'Comments added' : 'Comments required')
+              : retainedSaved
+                ? `${formatBuHeadDecisionLabel(currentDecision)} saved`
+                : `Will retain ${formatBuHeadDecisionLabel(currentDecision)}`}
           </div>
           <div className="flex gap-1 mt-[3px]">
             <button
@@ -358,9 +365,9 @@ function BuRow({ empId }: { empId: string }) {
               disabled={!canAct}
               className="px-3 py-[5px] rounded-[6px] text-[12px] font-medium bg-[#0F6E56] text-white hover:bg-[#085041] transition-all border-none cursor-pointer disabled:opacity-50"
             >
-              {decision ? 'Save' : 'Save Current'}
+              {isChangeSelected ? 'Save' : retainedSaved ? 'Saved' : 'Save Current'}
             </button>
-            {record.buHeadDecision && (
+            {record.buHeadDecision && !retainedSaved && (
               <button
                 onClick={() => removeBuOverride(record.empId, record.buHeadOverrideId || undefined)}
                 disabled={!canAct}

@@ -59,8 +59,8 @@ export default function Sidebar() {
       title: 'Analytics',
       items: [
         { id: 'dashboard', icon: '▦', label: 'Dashboard' },
-        { id: 'central', icon: '☰', label: 'Central Sheet' },
-        { id: 'overrides', icon: '⚠', label: 'Override Log' },
+        { id: 'central', icon: '☰', label: 'BU Overview' },
+        { id: 'overrides', icon: '⚠', label: 'Activity Log' },
       ],
     });
   }

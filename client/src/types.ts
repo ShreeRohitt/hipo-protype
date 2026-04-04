@@ -279,6 +279,7 @@ export interface WorkflowRecord {
   skipDecision: 'HiPo' | 'Not HiPo' | '';
   skipJustification: string;
   skipOverrideId: number | null;
+  skipRankPosition: number | null;
   buHeadDecision: 'HiPo' | 'Not HiPo' | '';
   buHeadJustification: string;
   buHeadOverrideId: number | null;

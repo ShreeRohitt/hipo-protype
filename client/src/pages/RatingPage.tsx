@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import EmpBlock from '../components/EmpBlock';
 import Badge from '../components/Badge';
-import { calcScore, capitalize } from '../scoring';
+import { calcScore, capitalize, formatLevelLabel, formatTalentBandLabel } from '../scoring';
 
 function isComplete(rating: any) {
   return !!rating && rating.act != null && rating.adapt != null && rating.align != null && rating.anticipate != null;
@@ -24,7 +24,7 @@ function poolKey(levelBucket: 'EX' | 'LX' | '', tenureGroup: string) {
 }
 
 function poolLabel(levelBucket: 'EX' | 'LX' | '', tenureGroup: string) {
-  return levelBucket === 'LX' ? 'LX' : `EX · ${tenureGroup}`;
+  return levelBucket === 'LX' ? 'LX' : `EX · ${formatTalentBandLabel(tenureGroup)}`;
 }
 
 function getRequiredTieBreakPicks(
@@ -68,7 +68,11 @@ export default function RatingPage() {
 
     (['0-3 years', '3+ years'] as const).forEach(tenureGroup => {
       if (exPools[tenureGroup].length) {
-        sections.push({ key: `EX-${tenureGroup}`, title: `EX · ${tenureGroup}`, employees: exPools[tenureGroup] });
+        sections.push({
+          key: `EX-${tenureGroup}`,
+          title: `EX · ${formatTalentBandLabel(tenureGroup)}`,
+          employees: exPools[tenureGroup],
+        });
       }
     });
 
@@ -227,7 +231,7 @@ export default function RatingPage() {
       return;
     }
     if (allLocked) {
-      showToast('All team ratings are already locked.');
+      showToast('All team assessments are already locked.');
       return;
     }
     setShowLockReview(true);
@@ -248,14 +252,14 @@ export default function RatingPage() {
       <div className="mb-4">
         <h2 className="text-[20px] font-bold">Assess Your Team</h2>
         <p className="text-[13px] text-[#8a8880] mt-[2px]">
-          Score every employee first, then lock the whole team together in one final step.
+          Assess every employee first, then lock the whole team together in one final step
         </p>
       </div>
 
       <div className="px-[14px] py-[10px] rounded-lg bg-[#EEEDFE] text-[#3C3489] text-[13px] border border-[rgba(83,74,183,0.15)] mb-[14px] flex gap-2 items-start">
         <span>i</span>
         <div>
-          Hover over the scale to understand what it means, then assess all employees using the same scale. Keep EX teams within top 50% and LX teams within top 60% for Top Potential wherever possible.
+          Hover over the scale to understand what it means, then assess all employees using the same scale, keep EX teams within top 50% and LX teams within top 60% for Top Potential wherever possible
         </div>
       </div>
 
@@ -289,7 +293,7 @@ export default function RatingPage() {
                       <strong>{pool.selected}/{pool.allowed}</strong>
                     ) : (
                       <>
-                        <strong>{pool.tenureGroup}</strong>: {pool.selected}/{pool.allowed}
+                        <strong>{formatTalentBandLabel(pool.tenureGroup)}</strong>: {pool.selected}/{pool.allowed}
                       </>
                     )}
                   </div>
@@ -329,18 +333,20 @@ export default function RatingPage() {
           <Badge variant={allLocked ? 'ok' : 'pending'}>{lockedCount}/{emps.length} locked</Badge>
         </div>
         <p className="text-[12px] text-[#8a8880] mb-4">
-          Please note once ratings are locked you cant change them.
+          Please note once assessments are locked you cant change them
         </p>
-        <div className="px-[14px] py-[10px] rounded-lg bg-[#FAEEDA] text-[#854F0B] text-[13px] border border-[rgba(186,117,23,0.2)] mb-4 flex gap-2 items-start">
-          <span>⚠</span>
-          <div>Final decision is subject to calibration with BU Head.</div>
-        </div>
+        {!currentUser.isBuHead && (
+          <div className="px-[14px] py-[10px] rounded-lg bg-[#FAEEDA] text-[#854F0B] text-[13px] border border-[rgba(186,117,23,0.2)] mb-4 flex gap-2 items-start">
+            <span>⚠</span>
+            <div>Final decision is subject to calibration with BU Head.</div>
+          </div>
+        )}
         <button
           onClick={openLockReview}
           disabled={!allRated || allLocked}
           className="inline-flex items-center gap-[6px] px-[18px] py-[9px] rounded-lg text-[13px] font-medium bg-[#534AB7] text-white hover:bg-[#3C3489] disabled:bg-[#d0cec5] disabled:text-[#8a8880] disabled:cursor-not-allowed transition-all border-none cursor-pointer"
         >
-          {allLocked ? 'All Ratings Locked' : 'Lock Team Ratings'}
+          {allLocked ? 'All Assessments Locked' : 'Lock Assessment'}
         </button>
       </div>
 
@@ -349,7 +355,7 @@ export default function RatingPage() {
           <div className="w-full max-w-[760px] bg-white border border-[#e2e0d8] rounded-[22px] shadow-2xl p-6">
             <h3 className="text-[18px] font-semibold mb-2">Tie-Break Warning</h3>
             <p className="text-[13px] text-[#8a8880] mb-4">
-              These Top Potential picks are tied at the cutoff and may push the shortlist above threshold. You can set a pecking order now, or continue with the current shortlist.
+              These Top Potential picks are tied at the cutoff and may push the shortlist above threshold, you can set a pecking order now, or continue with the current shortlist
             </p>
 
             <div className="flex flex-col gap-4 max-h-[55vh] overflow-y-auto pr-1">
@@ -357,7 +363,7 @@ export default function RatingPage() {
                 <div key={group.groupKey} className="border border-[#e2e0d8] rounded-[16px] p-4 bg-[#f8f7f4]">
                   <div className="text-[14px] font-semibold mb-3">{poolLabel(group.levelBucket, group.tenureGroup)}</div>
                   <div className="text-[12px] text-[#8a8880] mb-3">
-                    Choose {group.requiredPicks} {group.requiredPicks === 1 ? 'employee' : 'employees'} to keep as Top Potential.
+                    Choose {group.requiredPicks} {group.requiredPicks === 1 ? 'employee' : 'employees'} to keep as Top Potential
                   </div>
                   <div className="grid gap-2">
                     {group.records.map(record => (
@@ -415,9 +421,9 @@ export default function RatingPage() {
       {showLockReview && (
         <div className="fixed inset-0 bg-[rgba(15,23,42,0.45)] z-[2000] flex items-center justify-center px-6">
           <div className="w-full max-w-[820px] bg-white border border-[#e2e0d8] rounded-[22px] shadow-2xl p-6">
-            <h3 className="text-[18px] font-semibold mb-2">Review Scores Before Locking</h3>
+            <h3 className="text-[18px] font-semibold mb-2">Review & Finalize</h3>
             <p className="text-[13px] text-[#8a8880] mb-4">
-              Confirm the scores below before locking. If you want to change anything, go back and edit it now because ratings cannot be changed once locked.
+              Confirm the scores below before locking, please note your assessment cannot be altered after it has been locked by you
             </p>
 
             <div className="max-h-[55vh] overflow-y-auto border border-[#e2e0d8] rounded-[16px]">
@@ -430,7 +436,7 @@ export default function RatingPage() {
               {reviewRows.map(employee => {
                 const rating = ratings[employee.empId];
                 const score = calcScore(rating);
-                const levelLabel = getLevelBucket(employee.level) || employee.level || '-';
+                const levelLabel = formatLevelLabel(employee.level || '');
                 return (
                   <div
                     key={employee.empId}
@@ -440,7 +446,7 @@ export default function RatingPage() {
                       <div className="text-[13px] font-medium text-[#1a1a18]">{capitalize(employee.name)}</div>
                       <div className="text-[11px] text-[#8a8880]">
                         {employee.empId} · {levelLabel}
-                        {getLevelBucket(employee.level) === 'EX' ? ` · ${employee.tenureGroup}` : ''}
+                        {getLevelBucket(employee.level) === 'EX' ? ` · ${formatTalentBandLabel(employee.tenureGroup)}` : ''}
                       </div>
                     </div>
                     <div className="text-[13px] font-semibold text-[#1a1a18]">{score?.toFixed(2) || '-'}</div>
@@ -448,7 +454,7 @@ export default function RatingPage() {
                       {rating ? `ACT:${rating.act} ADAPT:${rating.adapt} ALIGN:${rating.align} ANT:${rating.anticipate}` : 'Not assessed'}
                     </div>
                     <div className="text-[11px] text-[#8a8880]">
-                      {rating?.locked ? 'Already locked' : 'Ready to lock'}
+                      {rating?.locked ? 'Locked' : 'Under manager review'}
                     </div>
                   </div>
                 );
@@ -468,7 +474,7 @@ export default function RatingPage() {
                 disabled={lockingAll}
                 className="inline-flex items-center gap-[6px] px-[18px] py-[9px] rounded-lg text-[13px] font-medium bg-[#534AB7] text-white hover:bg-[#3C3489] disabled:opacity-50 transition-all border-none cursor-pointer"
               >
-                {lockingAll ? 'Locking...' : 'Confirm And Lock Ratings'}
+                {lockingAll ? 'Locking...' : 'Confirm And Lock Assessment'}
               </button>
             </div>
           </div>
